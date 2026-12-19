@@ -1039,7 +1039,10 @@ document.querySelector('.tabs').addEventListener('click', e=>{ const b=e.target.
 function goPerson(id){ tab('tree'); select(id, true); }
 
 /* ---------- vzkazy ---------- */
-const adults = () => Object.keys(P()).filter(k=>living(k)).sort((a,b)=>P()[a].n.localeCompare(P()[b].n,'cs'));
+// Z rodu Šperlichů zatím jen Pavlovi rodiče a sourozenci (ostatní se přidají později zvlášť)
+function sperQrOk(k){ const me=P()['ps1']; if (!me) return false; const par=[me.f,me.m].filter(Boolean);
+  return par.includes(k) || par.some(x=>P()[k].f===x || P()[k].m===x); }
+const adults = () => Object.keys(P()).filter(k=>living(k) && (!isSper(k) || sperQrOk(k))).sort((a,b)=>P()[a].n.localeCompare(P()[b].n,'cs'));
 function minor(k){ const y=+yr(P()[k].b); return y && (new Date().getFullYear()-y) < 18; }
 function mentionHtml(text){
   return esc(text).replace(/@\[([^\]]+)\]\(([\w-]+)\)/g, (m,n,id)=> ex(id) ? `<button type="button" class="ment" data-go="${id}">@${n}</button>` : '@'+n);

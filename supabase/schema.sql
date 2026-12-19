@@ -1,0 +1,359 @@
+-- Naše rodina – databáze (Supabase / PostgreSQL)
+-- Spusťte celé v Supabase: SQL Editor → New query → vložit → Run.
+-- Tabulky nejsou přímo přístupné z webu (RLS bez pravidel); vše jde přes funkce níže,
+-- které ověřují přihlášení osobním kódem.
+
+create table if not exists people (
+  id text primary key check (id ~ '^[a-z0-9_]{1,40}$'),
+  data jsonb not null,
+  created_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists photos (
+  person_id text primary key references people(id) on delete cascade,
+  data text not null check (length(data) < 600000),
+  by_id text,
+  at timestamptz not null default now()
+);
+create table if not exists memories (
+  id bigserial primary key,
+  person_id text not null references people(id) on delete cascade,
+  author_id text,
+  text text not null check (length(text) < 20000),
+  at timestamptz not null default now(),
+  reactions jsonb not null default '{}'
+);
+create table if not exists messages (
+  id bigserial primary key,
+  author_id text,
+  text text check (length(text) < 20000),
+  img text check (length(img) < 900000),
+  at timestamptz not null default now(),
+  reactions jsonb not null default '{}'
+);
+create table if not exists access_tokens (
+  token text primary key,
+  person_id text not null references people(id) on delete cascade,
+  role text not null default 'member' check (role in ('member','admin')),
+  created_at timestamptz not null default now(),
+  revoked boolean not null default false
+);
+create table if not exists sessions (
+  sid text primary key,
+  person_id text not null references people(id) on delete cascade,
+  role text not null,
+  device text,
+  created_at timestamptz not null default now(),
+  last_seen timestamptz not null default now(),
+  revoked boolean not null default false
+);
+create table if not exists pairings (
+  code text primary key,
+  created_at timestamptz not null default now(),
+  sid text,
+  claimed boolean not null default false
+);
+
+alter table people enable row level security;
+alter table photos enable row level security;
+alter table memories enable row level security;
+alter table messages enable row level security;
+alter table access_tokens enable row level security;
+alter table sessions enable row level security;
+alter table pairings enable row level security;
+revoke all on people, photos, memories, messages, access_tokens, sessions, pairings from anon, authenticated;
+
+-- ---------- pomocné ----------
+create or replace function _rand(n int) returns text language sql volatile as $$
+  select string_agg(substr('abcdefghjkmnpqrstuvwxyz23456789', 1 + (get_byte(uuid_send(gen_random_uuid()), 3) % 31), 1), '')
+  from generate_series(1, n)
+$$;
+
+create or replace function _sess(p_sid text, out pid text, out prole text)
+language plpgsql security definer set search_path = public as $$
+begin
+  select s.person_id, s.role into pid, prole from sessions s where s.sid = p_sid and not s.revoked;
+  if pid is null then raise exception 'neprihlasen'; end if;
+  update sessions set last_seen = now() where sid = p_sid and last_seen < now() - interval '5 minutes';
+end $$;
+
+create or replace function _admin(p_sid text) returns text
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _sess(p_sid);
+  if s.prole <> 'admin' then raise exception 'jen_spravce'; end if;
+  return s.pid;
+end $$;
+
+create or replace function _unlink(p_id text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update people set data = data - 'f' where data->>'f' = p_id;
+  update people set data = data - 'm' where data->>'m' = p_id;
+  update people set data = data - 'sib' where data->>'sib' = p_id;
+  update people set data = jsonb_set(data, '{sp}',
+      coalesce((select jsonb_agg(x) from jsonb_array_elements(data->'sp') x where x #>> '{}' <> p_id), '[]'::jsonb))
+    where jsonb_typeof(data->'sp') = 'array' and data->'sp' ? p_id;
+  delete from people where id = p_id;
+end $$;
+
+-- ---------- přihlášení ----------
+create or replace function login(p_token text, p_device text default null) returns json
+language plpgsql security definer set search_path = public as $$
+declare t access_tokens; v text;
+begin
+  select * into t from access_tokens where token = p_token and not revoked;
+  if not found then raise exception 'neplatny_kod'; end if;
+  v := _rand(32);
+  insert into sessions(sid, person_id, role, device) values (v, t.person_id, t.role, left(coalesce(p_device, ''), 120));
+  return json_build_object('sid', v, 'me', t.person_id, 'role', t.role);
+end $$;
+
+create or replace function pair_create() returns text
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  delete from pairings where created_at < now() - interval '15 minutes';
+  c := _rand(12);
+  insert into pairings(code) values (c);
+  return c;
+end $$;
+
+create or replace function pair_claim(p_sid text, p_code text, p_device text default null) returns json
+language plpgsql security definer set search_path = public as $$
+declare s record; pr pairings; v text;
+begin
+  select * into s from _sess(p_sid);
+  select * into pr from pairings where code = p_code and not claimed and created_at > now() - interval '5 minutes';
+  if not found then raise exception 'kod_vyprsel'; end if;
+  v := _rand(32);
+  insert into sessions(sid, person_id, role, device) values (v, s.pid, s.prole, left(coalesce(p_device, 'počítač'), 120));
+  update pairings set claimed = true, sid = v where code = p_code;
+  return json_build_object('ok', true, 'me', s.pid);
+end $$;
+
+create or replace function pair_poll(p_code text) returns json
+language plpgsql security definer set search_path = public as $$
+declare pr pairings; s sessions;
+begin
+  select * into pr from pairings where code = p_code;
+  if not found then return json_build_object('state', 'gone'); end if;
+  if not pr.claimed then return json_build_object('state', 'wait'); end if;
+  delete from pairings where code = p_code;
+  select * into s from sessions where sid = pr.sid;
+  return json_build_object('state', 'ok', 'sid', s.sid, 'me', s.person_id, 'role', s.role);
+end $$;
+
+create or replace function sessions_list(p_sid text) returns json
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _sess(p_sid);
+  return (select coalesce(json_agg(json_build_object('key', md5(sid), 'device', device, 'created', created_at,
+            'seen', last_seen, 'current', sid = p_sid) order by last_seen desc), '[]')
+          from sessions where person_id = s.pid and not revoked);
+end $$;
+
+create or replace function session_logout(p_sid text, p_key text) returns void
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _sess(p_sid);
+  update sessions set revoked = true where person_id = s.pid and md5(sid) = p_key;
+end $$;
+
+-- ---------- čtení ----------
+create or replace function get_all(p_sid text) returns json
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _sess(p_sid);
+  return json_build_object(
+    'me', s.pid, 'role', s.prole,
+    'people', (select coalesce(json_object_agg(id, data), '{}') from people),
+    'photos', (select coalesce(json_object_agg(person_id, data), '{}') from photos),
+    'memories', (select coalesce(json_agg(json_build_object('id', id, 'p', person_id, 'who', author_id, 'text', text,
+                   't', floor(extract(epoch from at) * 1000), 'r', reactions) order by id), '[]') from memories),
+    'messages', (select coalesce(json_agg(json_build_object('id', id, 'who', author_id, 'text', text, 'img', img,
+                   't', floor(extract(epoch from at) * 1000), 'r', reactions) order by id), '[]')
+                 from (select * from messages order by id desc limit 300) m)
+  );
+end $$;
+
+create or replace function get_messages(p_sid text, p_after bigint default 0) returns json
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _sess(p_sid);
+  return (select coalesce(json_agg(json_build_object('id', id, 'who', author_id, 'text', text, 'img', img,
+            't', floor(extract(epoch from at) * 1000), 'r', reactions) order by id), '[]') from messages where id > p_after);
+end $$;
+
+-- ---------- úpravy rodokmenu ----------
+-- Člen rodiny: nová osoba = čeká na schválení; změna existující osoby si uloží původní hodnoty (orig),
+-- takže správce může změnu zamítnout a údaje z bádání se vrátí.
+create or replace function save_people(p_sid text, p_changes jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare s record; k text; v jsonb; old jsonb; orig jsonb; f text;
+begin
+  select * into s from _sess(p_sid);
+  for k, v in select key, value from jsonb_each(p_changes) loop
+    if k !~ '^[a-z0-9_]{1,40}$' or jsonb_typeof(v) <> 'object' then raise exception 'spatna_data'; end if;
+    select data into old from people where id = k;
+    if not found then
+      if s.prole = 'admin' then v := v - 'pending' - 'edited' - 'orig';
+      else v := (v - 'edited' - 'orig') || jsonb_build_object('pending', true); end if;
+      insert into people(id, data, created_by) values (k, v || jsonb_build_object('by', s.pid), s.pid);
+    elsif s.prole = 'admin' then
+      update people set data = v, updated_at = now() where id = k;
+    else
+      v := v - 'orig' - 'edited' - 'pending';
+      if coalesce((old->>'pending')::boolean, false) then
+        v := v || jsonb_build_object('pending', true);
+      else
+        orig := coalesce(old->'orig', '{}'::jsonb);
+        for f in select key from jsonb_each(v) union select key from jsonb_each(old) loop
+          if f in ('orig', 'edited', 'pending', 'by') then continue; end if;
+          if (old->f) is distinct from (v->f) and not orig ? f then
+            orig := orig || jsonb_build_object(f, coalesce(old->f, 'null'::jsonb));
+          end if;
+        end loop;
+        if old ? 'by' then v := v || jsonb_build_object('by', old->'by'); end if;
+        if orig <> '{}'::jsonb then
+          v := v || jsonb_build_object('orig', orig,
+               'edited', exists(select 1 from jsonb_object_keys(orig) x where x not in ('f', 'm', 'sp', 'sib')));
+        end if;
+      end if;
+      update people set data = v, updated_at = now() where id = k;
+    end if;
+  end loop;
+end $$;
+
+create or replace function delete_person(p_sid text, p_id text) returns void
+language plpgsql security definer set search_path = public as $$
+declare s record; r people;
+begin
+  select * into s from _sess(p_sid);
+  select * into r from people where id = p_id;
+  if not found then return; end if;
+  if not coalesce((r.data->>'pending')::boolean, false) then raise exception 'jen_neschvalene'; end if;
+  if s.prole <> 'admin' and r.created_by is distinct from s.pid then raise exception 'neni_vase'; end if;
+  perform _unlink(p_id);
+end $$;
+
+create or replace function approve(p_sid text, p_id text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _admin(p_sid);
+  update people set data = (case when data->>'c' = 'a' then data || '{"c":"r"}' else data end) - 'pending' - 'edited' - 'orig',
+    updated_at = now() where id = p_id;
+end $$;
+
+create or replace function reject(p_sid text, p_id text) returns void
+language plpgsql security definer set search_path = public as $$
+declare d jsonb; f text; val jsonb;
+begin
+  perform _admin(p_sid);
+  select data into d from people where id = p_id;
+  if d is null then return; end if;
+  if coalesce((d->>'pending')::boolean, false) then perform _unlink(p_id); return; end if;
+  for f, val in select key, value from jsonb_each(coalesce(d->'orig', '{}'::jsonb)) loop
+    if jsonb_typeof(val) = 'null' then d := d - f; else d := d || jsonb_build_object(f, val); end if;
+  end loop;
+  update people set data = d - 'orig' - 'edited', updated_at = now() where id = p_id;
+end $$;
+
+-- ---------- fotky, vzpomínky, vzkazy ----------
+create or replace function set_photo(p_sid text, p_person text, p_data text) returns void
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _sess(p_sid);
+  if p_data is null then delete from photos where person_id = p_person; return; end if;
+  if p_data !~ '^data:image/(jpeg|png|webp);base64,' then raise exception 'spatna_fotka'; end if;
+  insert into photos(person_id, data, by_id) values (p_person, p_data, s.pid)
+    on conflict (person_id) do update set data = excluded.data, by_id = excluded.by_id, at = now();
+end $$;
+
+create or replace function add_memory(p_sid text, p_person text, p_text text) returns void
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _sess(p_sid);
+  insert into memories(person_id, author_id, text) values (p_person, s.pid, p_text);
+end $$;
+
+create or replace function add_message(p_sid text, p_text text, p_img text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _sess(p_sid);
+  if p_img is not null and p_img !~ '^data:image/(jpeg|png|webp);base64,' then raise exception 'spatna_fotka'; end if;
+  insert into messages(author_id, text, img) values (s.pid, p_text, p_img);
+end $$;
+
+create or replace function delete_item(p_sid text, p_kind text, p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _sess(p_sid);
+  if p_kind = 'message' then delete from messages where id = p_id and (author_id = s.pid or s.prole = 'admin');
+  elsif p_kind = 'memory' then delete from memories where id = p_id and (author_id = s.pid or s.prole = 'admin'); end if;
+end $$;
+
+create or replace function react(p_sid text, p_kind text, p_id bigint, p_emoji text) returns json
+language plpgsql security definer set search_path = public as $$
+declare s record; r jsonb; a jsonb;
+begin
+  select * into s from _sess(p_sid);
+  if p_emoji not in ('h', 's', 'l', 't') then raise exception 'spatna_reakce'; end if;
+  if p_kind = 'message' then select reactions into r from messages where id = p_id;
+  else select reactions into r from memories where id = p_id; end if;
+  if r is null then return null; end if;
+  a := coalesce(r->p_emoji, '[]'::jsonb);
+  if a ? s.pid then a := coalesce((select jsonb_agg(x) from jsonb_array_elements(a) x where x #>> '{}' <> s.pid), '[]'::jsonb);
+  else a := a || to_jsonb(s.pid); end if;
+  r := r || jsonb_build_object(p_emoji, a);
+  if p_kind = 'message' then update messages set reactions = r where id = p_id;
+  else update memories set reactions = r where id = p_id; end if;
+  return r::json;
+end $$;
+
+-- ---------- správce: QR kódy ----------
+create or replace function tokens_ensure(p_sid text, p_ids text[]) returns json
+language plpgsql security definer set search_path = public as $$
+declare i text;
+begin
+  perform _admin(p_sid);
+  foreach i in array p_ids loop
+    if exists(select 1 from people where id = i)
+       and not exists(select 1 from access_tokens where person_id = i and not revoked) then
+      insert into access_tokens(token, person_id) values (_rand(20), i);
+    end if;
+  end loop;
+  return (select coalesce(json_object_agg(person_id, token), '{}') from access_tokens where not revoked and person_id = any(p_ids));
+end $$;
+
+create or replace function token_renew(p_sid text, p_person text) returns text
+language plpgsql security definer set search_path = public as $$
+declare t text; r text;
+begin
+  perform _admin(p_sid);
+  select role into r from access_tokens where person_id = p_person and not revoked limit 1;
+  update access_tokens set revoked = true where person_id = p_person;
+  update sessions set revoked = true where person_id = p_person;
+  t := _rand(20);
+  insert into access_tokens(token, person_id, role) values (t, p_person, coalesce(r, 'member'));
+  return t;
+end $$;
+
+-- Funkce volatelné z webu
+revoke execute on function _rand(int), _sess(text), _admin(text), _unlink(text) from public, anon, authenticated;
+grant execute on function login(text, text), pair_create(), pair_claim(text, text, text), pair_poll(text),
+  sessions_list(text), session_logout(text, text), get_all(text), get_messages(text, bigint),
+  save_people(text, jsonb), delete_person(text, text), approve(text, text), reject(text, text),
+  set_photo(text, text, text), add_memory(text, text, text), add_message(text, text, text),
+  delete_item(text, text, bigint), react(text, text, bigint, text), tokens_ensure(text, text[]),
+  token_renew(text, text) to anon, authenticated;

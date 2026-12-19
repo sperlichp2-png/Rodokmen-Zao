@@ -33,7 +33,7 @@ header{height:60px;background:#fff;border-bottom:1px solid var(--line);display:f
 .right{margin-left:auto;display:flex;align-items:center;gap:10px}
 #app{position:absolute;top:60px;left:0;right:0;bottom:0;display:flex}
 #view{flex:1;position:relative;overflow:hidden;cursor:grab;touch-action:none;background:var(--bg);user-select:none;-webkit-user-select:none}
-#world{will-change:transform}
+
 #view.drag{cursor:grabbing}
 #world{position:absolute;left:0;top:0;transform-origin:0 0}
 #world.anim{transition:transform .45s cubic-bezier(.2,.7,.2,1)}
@@ -337,7 +337,8 @@ function save(){ try { localStorage.setItem(UIKEY, JSON.stringify({root:S.root, 
 const P = () => D.people;
 let SID = null; try { SID = localStorage.getItem(SIDKEY); } catch(e) {}
 const isAdmin = () => D.role === 'admin';
-const ERR = {neprihlasen:'Přihlášení vypršelo, naskenujte prosím znovu svůj QR kód.', neplatny_kod:'Tento QR kód už neplatí. Požádejte Pavla o nový.', kod_vyprsel:'Kód na počítači už vypršel, obnovte stránku na počítači a zkuste to znovu.', jen_spravce:'Tohle může jen správce.', jen_neschvalene:'Smazat jde jen osobu, která ještě čeká na schválení.', neni_vase:'Smazat můžete jen osobu, kterou jste přidali vy.'};
+const canWrite = () => D.role !== 'reader';
+const ERR = {prazdny_vzkaz:'Vzkaz nemůže být prázdný.', jen_cteni:'Máte přístup jen ke čtení. O možnost upravovat požádejte Pavla.', sam_sebe:'Sám sobě práva správce odebrat nemůžete.', neprihlasen:'Přihlášení vypršelo, naskenujte prosím znovu svůj QR kód.', neplatny_kod:'Tento QR kód už neplatí. Požádejte Pavla o nový.', kod_vyprsel:'Kód na počítači už vypršel, obnovte stránku na počítači a zkuste to znovu.', jen_spravce:'Tohle může jen správce.', jen_neschvalene:'Smazat jde jen osobu, která ještě čeká na schválení.', neni_vase:'Smazat můžete jen osobu, kterou jste přidali vy.'};
 async function rpc(fn, args = {}){
   const h = {'Content-Type':'application/json', apikey: CFG.key};
   if (/^eyJ/.test(CFG.key||'')) h.Authorization = 'Bearer ' + CFG.key;
@@ -544,8 +545,8 @@ function render(){
   const s = S.sel && LAY.pos[S.sel];
   if (s){
     const pc = parentsOf(S.sel).length;
-    h += `<button class="plusbtn ${menuOpen?'open':''}" style="left:${s.x+CW-17}px;top:${s.y-13}px" aria-label="Přidat příbuzného" title="Přidat příbuzného">+</button>`;
-    if (menuOpen) h += `<div class="amenu" style="left:${s.x+CW-17}px;top:${s.y+22}px" role="menu"><div class="mh">Přidat příbuzného</div>
+    if (canWrite()) h += `<button class="plusbtn ${menuOpen?'open':''}" style="left:${s.x+CW-17}px;top:${s.y-13}px" aria-label="Přidat příbuzného" title="Přidat příbuzného">+</button>`;
+    if (menuOpen && canWrite()) h += `<div class="amenu" style="left:${s.x+CW-17}px;top:${s.y+22}px" role="menu"><div class="mh">Přidat příbuzného</div>
       <button data-add="parent" role="menuitem" ${pc>=2?'disabled':''}>${ICON.parent}Rodiče</button>
       <button data-add="partner" role="menuitem">${ICON.partner}Partnera</button>
       <button data-add="child" role="menuitem">${ICON.child}Dítě</button>
@@ -673,7 +674,7 @@ function renderPanel(){
   const chips = ids => ids.length ? `<div class="chips">${ids.map(c=>`<button class="chip" data-go="${c}">${esc(short(c))}${yr(P()[c].b)?' <span style="color:#5E6863">'+yr(P()[c].b)+'</span>':''}</button>`).join('')}</div>` : '<span class="empty" style="padding-top:6px">—</span>';
   const pc = parentsOf(k).length;
   const mem = D.memories.filter(m=>m.p===k);
-  const canPhoto = isAdmin() || k===D.me || !living(k) || parentsOf(k).includes(D.me);
+  const canPhoto = canWrite() && (isAdmin() || k===D.me || !living(k) || parentsOf(k).includes(D.me));
   const isRoot = S.root.includes(k);
   pn.innerHTML = `
     <div class="phead">
@@ -687,22 +688,25 @@ function renderPanel(){
     ${isAdmin() && (p.pending||p.edited) ? `<div class="apprbox"><b>${p.pending?'Nová osoba – čeká na schválení':'Změna údajů – čeká na schválení'}</b>${p.by&&ex(p.by)?`<span>Přidal/a: ${esc(short(p.by))}</span>`:''}
       ${p.orig?`<ul>${Object.keys(p.orig).filter(f=>!['f','m','sp','sib'].includes(f)).map(f=>`<li>${esc(FIELD[f]||f)}: <s>${esc(fmtv(p.orig[f]))}</s> → <b>${esc(fmtv(p[f]))}</b></li>`).join('')}</ul>`:''}
       <div class="foot"><button class="btn pri" id="approve">Schválit</button><button class="btn" id="reject">${p.pending?'Zamítnout a smazat':'Zamítnout (vrátit původní)'}</button></div></div>` : ''}
-    <div class="sec"><h3>Přidat do rodiny</h3>
+    ${isAdmin() && living(k) && k!==D.me ? `<div class="sec"><h3>Přístup do aplikace</h3>
+      <div class="seg" id="roleseg">${[['reader','Jen čtení'],['member','Čtení i zápis'],['admin','Správce']].map(([r,l])=>`<button type="button" data-role="${r}" class="${((D.roles||{})[k]||'member')===r?'on':''}">${l}</button>`).join('')}</div>
+      <div class="meta" style="margin-top:6px;font-size:12.5px">${(D.roles||{})[k]?'':'Zatím nemá QR kód – vytvoří se v záložce QR kódy. '}Jen čtení: prohlíží a dává reakce. Čtení i zápis: přidává osoby, fotky, vzpomínky a vzkazy.</div></div>` : ''}
+    ${canWrite() ? `<div class="sec"><h3>Přidat do rodiny</h3>
       <div class="add4">
         <button data-add="parent" ${pc>=2?'disabled title="Oba rodiče už jsou ve stromu"':''}>${ICON.parent}Rodiče</button>
         <button data-add="partner">${ICON.partner}Partnera</button>
         <button data-add="child">${ICON.child}Dítě</button>
         <button data-add="sibling">${ICON.sibling}Sourozence</button>
       </div>
-    </div>
+    </div>` : ''}
     ${p.story?`<div class="sec"><h3>Příběh</h3><div class="story">${esc(p.story)}</div></div>`:''}
     ${(p.facts||[]).length?`<details><summary>Co víme z matrik (${p.facts.length})</summary><ul>${p.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></details>`:''}
     <div class="sec"><h3>Vzpomínky rodiny</h3>
       <div style="display:flex;flex-direction:column;gap:10px">
       ${mem.map(m=>`<div class="mem"><div class="who">${avHtml(m.who,28)}${esc(ex(m.who)?short(m.who):'?')}<small>${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div><p>${esc(m.text)}</p>
         ${reactBar(m,'memory')}</div>`).join('')}
-      <textarea id="memtxt" placeholder="${dead?'Napište, co si o '+esc(short(k))+' pamatujete nebo co se v rodině vypráví…':'Napište vzpomínku nebo příhodu…'}"></textarea>
-      <div><button class="btn pri" id="memadd">Přidat vzpomínku</button></div>
+      ${canWrite()?`<textarea id="memtxt" placeholder="${dead?'Napište, co si o '+esc(short(k))+' pamatujete nebo co se v rodině vypráví…':'Napište vzpomínku nebo příhodu…'}"></textarea>
+      <div><button class="btn pri" id="memadd">Přidat vzpomínku</button></div>`:''}
       </div>
     </div>
     ${mentionsOf(k).length?`<div class="sec"><h3>Zmínky ve vzkazech</h3><div style="display:flex;flex-direction:column;gap:10px">${mentionsOf(k).map(({m,i})=>`<div class="mem"><div class="who">${avHtml(m.who,28)}${esc(short(m.who))}<small>${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div><p>${mentionHtml(m.text)}</p></div>`).join('')}</div></div>`:''}
@@ -710,7 +714,7 @@ function renderPanel(){
       <div class="rel"><span>Rodiče</span>${chips(parentsOf(k))}<span>Partner</span>${chips(partnersOf(k))}<span>Děti</span>${chips(childrenOf(k))}<span>Sourozenci</span>${chips(siblingsOf(k))}</div>
     </div>
     <div class="foot">
-      <button class="btn" id="edit">Upravit údaje</button>
+      ${canWrite()?'<button class="btn" id="edit">Upravit údaje</button>':''}
       ${isRoot?'':`<button class="btn" id="reroot">Strom od této osoby</button>`}
       ${p.pending && (isAdmin() || p.by===D.me)?`<button class="btn" id="del" style="color:#9B2C2C">Smazat</button>`:''}
       ${isAdmin() && living(k)?`<button class="btn" id="renew">Nový QR kód</button>`:''}
@@ -723,6 +727,7 @@ document.getElementById('pn').addEventListener('click', e=>{
   if (t.dataset.cr){ doReact(t.dataset.cr).then(renderPanel); return; }
   if (t.id==='memadd'){ const v=document.getElementById('memtxt').value.trim(); if (!v) return; t.disabled=true;
     rpc('add_memory',{p_sid:SID,p_person:S.sel,p_text:v}).then(reload).then(()=>{ renderPanel(); toast('Vzpomínka je uložená.'); }).catch(e=>{ t.disabled=false; toast(e.message); }); return; }
+  if (t.dataset.role){ const k=S.sel, r=t.dataset.role; rpc('set_role',{p_sid:SID,p_person:k,p_role:r}).then(()=>{ D.roles=D.roles||{}; D.roles[k]=r; renderPanel(); toast('Přístup změněn.'); }).catch(e=>toast(e.message)); return; }
   if (t.id==='approve'){ rpc('approve',{p_sid:SID,p_id:S.sel}).then(reload).then(()=>{ render(); toast('Schváleno.'); }).catch(e=>toast(e.message)); return; }
   if (t.id==='reject'){ const pend=P()[S.sel].pending; if (!confirm(pend?'Zamítnout a smazat tuto osobu?':'Zamítnout změnu a vrátit původní údaje?')) return;
     rpc('reject',{p_sid:SID,p_id:S.sel}).then(reload).then(()=>{ if (!ex(S.sel)) S.sel=null; if (!S.root.every(ex)) S.root=DEFAULT_ROOT.slice(); render(); toast('Zamítnuto.'); }).catch(e=>toast(e.message)); return; }
@@ -742,22 +747,22 @@ function openCrop(file, done){
   const url=URL.createObjectURL(file), img=new Image();
   img.onload=()=>{
     const D=260, base=D/Math.min(img.width,img.height);
-    let z=1, ox=0, oy=0;
-    dlg.innerHTML = `<div><h4 class="serif">Profilová fotka</h4><div class="sub">Fotku posuňte myší nebo prstem, posuvníkem ji přibližte.</div></div>
+    const ZMIN=Math.min(img.width,img.height)/Math.max(img.width,img.height); let z=1, ox=0, oy=0;
+    dlg.innerHTML = `<div><h4 class="serif">Profilová fotka</h4><div class="sub">Fotku posuňte myší nebo prstem, posuvníkem ji zvětšete nebo zmenšete.</div></div>
       <div class="crop" id="crop"><img id="cimg" alt="" src="${url}"><div class="mask"></div></div>
-      <div class="zoomrow"><span aria-hidden="true">−</span><input type="range" id="cz" min="1" max="5" step="0.01" value="1" aria-label="Přiblížení"><span aria-hidden="true">+</span></div>
+      <div class="zoomrow"><span aria-hidden="true">−</span><input type="range" id="cz" min="${ZMIN.toFixed(3)}" max="5" step="0.01" value="1" aria-label="Přiblížení"><span aria-hidden="true">+</span></div>
       <div class="dact"><button type="button" class="btn" id="cancel">Zrušit</button><button class="btn pri">Uložit fotku</button></div>`;
     const box=dlg.querySelector('#crop'), im=dlg.querySelector('#cimg'), cz=dlg.querySelector('#cz');
-    const geo=()=>{ const w=img.width*base*z, h=img.height*base*z; const mx=(w-D)/2, my=(h-D)/2; ox=Math.max(-mx,Math.min(mx,ox)); oy=Math.max(-my,Math.min(my,oy)); return {w,h,l:D/2-w/2+ox,t:D/2-h/2+oy}; };
+    const geo=()=>{ const w=img.width*base*z, h=img.height*base*z; const mx=Math.abs(w-D)/2, my=Math.abs(h-D)/2; ox=Math.max(-mx,Math.min(mx,ox)); oy=Math.max(-my,Math.min(my,oy)); return {w,h,l:D/2-w/2+ox,t:D/2-h/2+oy}; };
     const draw=()=>{ const g=geo(); im.style.width=g.w+'px'; im.style.height=g.h+'px'; im.style.left=g.l+'px'; im.style.top=g.t+'px'; };
     draw();
     cz.oninput=()=>{ z=+cz.value; draw(); };
-    box.addEventListener('wheel', e=>{ e.preventDefault(); z=Math.max(1,Math.min(5,z*Math.exp(-e.deltaY*0.002))); cz.value=z; draw(); }, {passive:false});
+    box.addEventListener('wheel', e=>{ e.preventDefault(); z=Math.max(ZMIN,Math.min(5,z*Math.exp(-e.deltaY*0.002))); cz.value=z; draw(); }, {passive:false});
     const pts=new Map(); let st=null;
     box.addEventListener('pointerdown', e=>{ box.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); box.classList.add('drag');
       if (pts.size===1) st={x:e.clientX,y:e.clientY,ox,oy}; else { const [a,b]=[...pts.values()]; st={d:Math.hypot(a.x-b.x,a.y-b.y), z}; } });
     box.addEventListener('pointermove', e=>{ if (!pts.has(e.pointerId)) return; pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-      if (pts.size===2 && st && st.d){ const [a,b]=[...pts.values()]; z=Math.max(1,Math.min(5,st.z*Math.hypot(a.x-b.x,a.y-b.y)/st.d)); cz.value=z; draw(); }
+      if (pts.size===2 && st && st.d){ const [a,b]=[...pts.values()]; z=Math.max(ZMIN,Math.min(5,st.z*Math.hypot(a.x-b.x,a.y-b.y)/st.d)); cz.value=z; draw(); }
       else if (st && st.x!=null){ ox=st.ox+e.clientX-st.x; oy=st.oy+e.clientY-st.y; draw(); } });
     const end=e=>{ pts.delete(e.pointerId); if (!pts.size){ st=null; box.classList.remove('drag'); } else { const [a]=[...pts.values()]; st={x:a.x,y:a.y,ox,oy}; } };
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
@@ -885,7 +890,7 @@ function tab(t){
   document.body.className = 't-'+t;
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   if (t==='qr' && !isAdmin()) t='tree';
-  if (t==='chat') renderChat(); if (t==='qr') renderQR();
+  if (t==='chat'){ renderChat(); rpc('get_messages',{p_sid:SID,p_after:0}).then(all=>{ if (all){ D.messages=all; if (S.tab==='chat') renderChat(true); } }).catch(()=>{}); } if (t==='qr') renderQR();
 }
 document.querySelector('.tabs').addEventListener('click', e=>{ const b=e.target.closest('button'); if (b) tab(b.dataset.tab); });
 function goPerson(id){ tab('tree'); select(id, true); }
@@ -903,8 +908,9 @@ const me = () => D.me;
 async function doReact(spec){ const [kind,id,e]=spec.split(':'); const r=await rpc('react',{p_sid:SID,p_kind:kind,p_id:+id,p_emoji:e}).catch(er=>{ toast(er.message); return null; });
   if (!r) return; const list = kind==='message'?D.messages:D.memories; const m=list.find(x=>x.id==id); if (m) m.r=r; }
 function renderChat(keepScroll){
+  document.getElementById('cf').style.display = canWrite() ? '' : 'none';
   const box=document.getElementById('msgs');
-  box.innerHTML = D.messages.length ? D.messages.map((m,i)=>`<div class="msg ${m.who===me()?'me':''}">${avHtml(m.who,38)}<div class="bub"><div class="who">${esc(ex(m.who)?short(m.who):'?')}${m.who===me()||isAdmin()?`<button type="button" class="del" data-delmsg="${m.id}" title="Smazat vzkaz">smazat</button>`:''}<small>${new Date(m.t).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}</small></div><p>${mentionHtml(m.text)}</p>${m.img?`<img src="${m.img}" alt="">`:''}${reactBar(m,'message')}</div></div>`).join('')
+  box.innerHTML = D.messages.length ? D.messages.map((m,i)=>`<div class="msg ${m.who===me()?'me':''}">${avHtml(m.who,38)}<div class="bub"><div class="who">${esc(ex(m.who)?short(m.who):'?')}${m.who===me()&&canWrite()?`<button type="button" class="del" data-editmsg="${m.id}">upravit</button>`:''}${m.who===me()||isAdmin()?`<button type="button" class="del" style="margin-left:${m.who===me()&&canWrite()?'0':'auto'}" data-delmsg="${m.id}" title="Smazat vzkaz">smazat</button>`:''}<small>${new Date(m.t).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}</small></div><p data-msgtext="${m.id}">${mentionHtml(m.text)}${m.e?' <small style="color:#5E6863">(upraveno)</small>':''}</p>${m.img?`<img src="${m.img}" alt="">`:''}${reactBar(m,'message')}</div></div>`).join('')
     : '<div class="empty" style="text-align:center;padding:40px 0">Zatím tu nejsou žádné vzkazy. Napište první!</div>';
   document.getElementById('chatcnt').hidden = true;
   if (!keepScroll) setTimeout(()=>{ const w=document.getElementById('chatv'); w.scrollTop=w.scrollHeight; }, 0);
@@ -912,6 +918,7 @@ function renderChat(keepScroll){
 document.getElementById('msgs').addEventListener('click', e=>{
   const g=e.target.closest('[data-go]'); if (g){ goPerson(g.dataset.go); return; }
   const r=e.target.closest('[data-cr]'); if (r){ doReact(r.dataset.cr).then(()=>renderChat(true)); return; }
+  const ed=e.target.closest('[data-editmsg]'); if (ed){ editMsg(+ed.dataset.editmsg); return; }
   const d=e.target.closest('[data-delmsg]'); if (d && confirm('Smazat tento vzkaz?')){ rpc('delete_item',{p_sid:SID,p_kind:'message',p_id:+d.dataset.delmsg}).then(()=>{ D.messages=D.messages.filter(m=>m.id!=d.dataset.delmsg); renderChat(true); }).catch(er=>toast(er.message)); }
 });
 // @ označování
@@ -950,6 +957,17 @@ document.getElementById('cf').onsubmit = e=>{
   const img=cimg; ct.value=''; pendingMent={}; cimg=null; document.getElementById('catt').textContent='';
   rpc('add_message',{p_sid:SID,p_text:t,p_img:img}).then(pollChat).catch(er=>{ ct.value=t; toast(er.message); });
 };
+function editMsg(id){
+  const m=D.messages.find(x=>x.id===id); if (!m) return;
+  const map={}; const plain=m.text.replace(/@\[([^\]]+)\]\(([\w-]+)\)/g,(x,n,pid)=>{ map['@'+n]=pid; return '@'+n; });
+  const p=document.querySelector(`[data-msgtext="${id}"]`); if (!p) return;
+  p.innerHTML=`<textarea style="min-height:70px">${esc(plain)}</textarea><span style="display:flex;gap:6px;margin-top:6px"><button type="button" class="btn pri" data-save>Uložit</button><button type="button" class="btn" data-cancel>Zrušit</button></span>`;
+  const ta=p.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  p.querySelector('[data-cancel]').onclick=e=>{ e.stopPropagation(); renderChat(true); };
+  p.querySelector('[data-save]').onclick=async e=>{ e.stopPropagation(); let t=ta.value.trim(); if (!t) return;
+    for (const n of Object.keys(map).sort((a,b)=>b.length-a.length)) t=t.split(n).join(`@[${n.slice(1)}](${map[n]})`);
+    try { await rpc('edit_message',{p_sid:SID,p_id:id,p_text:t}); m.text=t; m.e=true; renderChat(true); } catch(er){ toast(er.message); } };
+}
 async function pollChat(){
   if (!SID) return; const last = D.messages.length ? D.messages[D.messages.length-1].id : 0;
   const nw = await rpc('get_messages',{p_sid:SID,p_after:last}).catch(()=>[]);

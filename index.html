@@ -574,10 +574,13 @@ function layout(){
     const {sp, ks} = DK[k], inner = size(k), sh = stackH(k);
     const x = X(0)+COL*lvl+20;
     const chsum = ks.reduce((a,c)=>a+size(c),0) + GAPF*Math.max(0,ks.length-1);
-    let t = top + (inner-chsum)/2; const ys=[];
+    let t = top + (chsum < sh ? 0 : (inner-chsum)/2); const ys=[];  // málo dětí vedle páru: zarovnat nahoru k rodiči
     ks.forEach(c=>{ ys.push(D(c,lvl+1,t)+CH/2); t += size(c)+GAPF; });
     let y = ks.length ? (ys[0]+ys[ys.length-1])/2 - CH/2 : top + (inner-sh)/2;
     y = Math.min(Math.max(y, top), top+inner-sh);
+    // když je některé dítě skoro ve stejné výšce, srovnej rodiče přesně na něj (jinak vznikne malý „zub“ na čáře)
+    if (ys.length){ const near = ys.map(v=>v-CH/2).reduce((a,b)=>Math.abs(b-y)<Math.abs(a-y)?b:a);
+      if (Math.abs(near-y) < SLOT*0.9 && near>=top && near<=top+inner-sh) y = near; }
     const n={id:k,x,y}; nodes.push(n); pos[k]=n;
     sp.forEach((s,i)=>{ const m={id:s,x:x+16,y:y+SLOT*(i+1),partner:true}; nodes.push(m); pos[s]=m; lines.push({kind:'dsp', x:x+7, y1:y+CH, y2:y+SLOT*(i+1)+CH/2}); });
     if (ks.length) lines.push({kind:'desc', x1:x+CW, y:y+CH/2, x2:X(0)+COL*(lvl+1)+20, ys});

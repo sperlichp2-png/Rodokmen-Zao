@@ -1,9 +1,11 @@
 name: Denní kontrola
 
-# Každý den v 19:00 (zimní čas) probudí databázi Supabase, aby ji neuspala,
-# a když něco čeká na schválení, pošle správci upozornění do aplikace ntfy.
+# Každý den probudí databázi Supabase, aby ji neuspala, a v 19:00 českého času
+# (v zimě i v létě) pošle správci upozornění do ntfy, když něco čeká na schválení.
+# GitHub plánuje v UTC, proto běží v 17:00 i 18:00 UTC a upozorní jen ten běh, který vyjde na 19:00 v Praze.
 on:
   schedule:
+    - cron: '0 17 * * *'
     - cron: '0 18 * * *'
   workflow_dispatch:
 
@@ -22,7 +24,9 @@ jobs:
         run: |
           N=$(curl -s --retry 3 --retry-delay 20 -X POST "$URL/rest/v1/rpc/pending_count" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
           echo "Čeká na schválení: $N"
-          if [ "$N" -gt 0 ] 2>/dev/null; then
+          H=$(TZ=Europe/Prague date +%H)
+          echo "Hodina v Praze: $H"
+          if [ "$N" -gt 0 ] 2>/dev/null && { [ "$H" = "19" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; }; then
             curl -s -H "Title: Naše rodina" -H "Tags: deciduous_tree" \
               -H "Click: https://sperlichp2-png.github.io/Rodokmen-Zao/" \
               -d "Ke schválení čeká $N změn. Klepnutím otevřete aplikaci." "https://ntfy.sh/$TOPIC"

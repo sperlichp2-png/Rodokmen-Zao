@@ -215,10 +215,10 @@ begin
     'guardian', (select guardian_id from sessions where sid = p_sid),
     'roles', case when s.prole = 'admin' then (select coalesce(json_object_agg(person_id, role), '{}') from access_tokens where not revoked) else null end,
     'people', (select coalesce(json_object_agg(id, data), '{}') from people),
-    'photos', (select coalesce(json_object_agg(person_id, data), '{}') from photos),
+    'photos', (select coalesce(json_object_agg(person_id, floor(extract(epoch from at))), '{}') from photos),
     'memories', (select coalesce(json_agg(json_build_object('id', id, 'p', person_id, 'who', author_id, 'text', text,
                    't', floor(extract(epoch from at) * 1000), 'r', reactions) order by id), '[]') from memories),
-    'messages', (select coalesce(json_agg(json_build_object('id', id, 'who', author_id, 'text', text, 'img', img,
+    'messages', (select coalesce(json_agg(json_build_object('id', id, 'who', author_id, 'text', text, 'img', img is not null,
                    't', floor(extract(epoch from at) * 1000), 'r', reactions, 'e', edited_at is not null) order by id), '[]')
                  from (select * from messages order by id desc limit 300) m)
   );
@@ -229,50 +229,62 @@ language plpgsql security definer set search_path = public as $$
 declare s record;
 begin
   select * into s from _sess(p_sid);
-  return (select coalesce(json_agg(json_build_object('id', id, 'who', author_id, 'text', text, 'img', img,
+  return (select coalesce(json_agg(json_build_object('id', id, 'who', author_id, 'text', text, 'img', img is not null,
             't', floor(extract(epoch from at) * 1000), 'r', reactions, 'e', edited_at is not null) order by id), '[]') from messages where id > p_after);
 end $$;
 
 -- ---------- úpravy rodokmenu ----------
 -- Člen rodiny: nová osoba = čeká na schválení; změna existující osoby si uloží původní hodnoty (orig),
 -- takže správce může změnu zamítnout a údaje z bádání se vrátí.
+-- p_changes: { id: { pole: hodnota | null } }. U existující osoby jen změněná pole (null = smazat pole),
+-- u nové osoby celý záznam. Člen rodiny: nová osoba čeká na schválení (podle nastavení), změna údajů si
+-- uloží původní hodnoty (orig) pro případné zamítnutí. Vazby (rodiče, partner) smí člen jen doplnit, ne měnit.
 create or replace function save_people(p_sid text, p_changes jsonb) returns void
 language plpgsql security definer set search_path = public as $$
-declare s record; k text; v jsonb; old jsonb; orig jsonb; f text;
+declare s record; k text; d jsonb; v jsonb; old jsonb; orig jsonb; f text; val jsonb;
 begin
   select * into s from _writer(p_sid);
-  for k, v in select key, value from jsonb_each(p_changes) loop
-    if k !~ '^[a-z0-9_]{1,40}$' or jsonb_typeof(v) <> 'object' then raise exception 'spatna_data'; end if;
+  for k, d in select key, value from jsonb_each(p_changes) loop
+    if k !~ '^[a-z0-9_]{1,40}$' or jsonb_typeof(d) <> 'object' then raise exception 'spatna_data'; end if;
     select data into old from people where id = k;
     if not found then
+      v := d;
       if not _needs_approval(s.pid, 'new') then v := (v - 'pending' - 'edited' - 'orig') || case when v->>'c' = 'a' then '{"c":"r"}'::jsonb else '{}'::jsonb end;
       else v := (v - 'edited' - 'orig') || jsonb_build_object('pending', true, 'c', 'a'); end if;
       insert into people(id, data, created_by) values (k, v || jsonb_build_object('by', s.pid), s.pid);
-    elsif s.prole = 'admin' then
+      continue;
+    end if;
+    -- sloučit jen změněná pole do aktuálního stavu (dva lidé si nepřepíšou změny)
+    v := old;
+    for f, val in select key, value from jsonb_each(d) loop
+      if f in ('orig', 'edited', 'pending', 'by') and s.prole <> 'admin' then continue; end if;
+      if jsonb_typeof(val) = 'null' then v := v - f; else v := v || jsonb_build_object(f, val); end if;
+    end loop;
+    if s.prole = 'admin' then
       update people set data = v, updated_at = now() where id = k;
-    elsif not _needs_approval(s.pid, 'edit') and not coalesce((old->>'pending')::boolean, false) then
-      v := (v - 'orig' - 'edited' - 'pending');
-      if old ? 'orig' then v := v || jsonb_build_object('orig', old->'orig', 'edited', old->'edited'); end if;
-      if old ? 'by' then v := v || jsonb_build_object('by', old->'by'); end if;
+      continue;
+    end if;
+    -- člen rodiny nesmí měnit ani mazat existující vazby, jen doplnit chybějící
+    if (nullif(old->>'f','') is not null and (v->>'f') is distinct from (old->>'f'))
+       or (nullif(old->>'m','') is not null and (v->>'m') is distinct from (old->>'m'))
+       or (nullif(old->>'sib','') is not null and (v->>'sib') is distinct from (old->>'sib'))
+       or exists(select 1 from jsonb_array_elements_text(coalesce(old->'sp','[]'::jsonb)) x
+                 where not coalesce(v->'sp','[]'::jsonb) ? x) then
+      raise exception 'vazbu_meni_spravce';
+    end if;
+    if coalesce((old->>'pending')::boolean, false) then
+      update people set data = v || '{"pending":true}', updated_at = now() where id = k;
+    elsif not _needs_approval(s.pid, 'edit') then
       update people set data = v, updated_at = now() where id = k;
     else
-      v := v - 'orig' - 'edited' - 'pending';
-      if coalesce((old->>'pending')::boolean, false) then
-        v := v || jsonb_build_object('pending', true);
-      else
-        orig := coalesce(old->'orig', '{}'::jsonb);
-        for f in select key from jsonb_each(v) union select key from jsonb_each(old) loop
-          if f in ('orig', 'edited', 'pending', 'by') then continue; end if;
-          if (old->f) is distinct from (v->f) and not orig ? f then
-            orig := orig || jsonb_build_object(f, coalesce(old->f, 'null'::jsonb));
-          end if;
-        end loop;
-        if old ? 'by' then v := v || jsonb_build_object('by', old->'by'); end if;
-        if orig <> '{}'::jsonb then
-          v := v || jsonb_build_object('orig', orig,
-               'edited', exists(select 1 from jsonb_object_keys(orig) x where x not in ('f', 'm', 'sp', 'sib')));
+      orig := coalesce(old->'orig', '{}'::jsonb);
+      for f in select key from jsonb_each(v) union select key from jsonb_each(old) loop
+        if f in ('orig', 'edited', 'pending', 'by', 'f', 'm', 'sp', 'sib') then continue; end if;
+        if (old->f) is distinct from (v->f) and not orig ? f then
+          orig := orig || jsonb_build_object(f, coalesce(old->f, 'null'::jsonb));
         end if;
-      end if;
+      end loop;
+      if orig <> '{}'::jsonb then v := v || jsonb_build_object('orig', orig, 'edited', true); end if;
       update people set data = v, updated_at = now() where id = k;
     end if;
   end loop;
@@ -285,8 +297,10 @@ begin
   select * into s from _writer(p_sid);
   select * into r from people where id = p_id;
   if not found then return; end if;
-  if not coalesce((r.data->>'pending')::boolean, false) then raise exception 'jen_neschvalene'; end if;
-  if s.prole <> 'admin' and r.created_by is distinct from s.pid then raise exception 'neni_vase'; end if;
+  if s.prole <> 'admin' then
+    if not coalesce((r.data->>'pending')::boolean, false) then raise exception 'jen_neschvalene'; end if;
+    if r.created_by is distinct from s.pid then raise exception 'neni_vase'; end if;
+  end if;
   perform _unlink(p_id);
 end $$;
 
@@ -315,9 +329,18 @@ end $$;
 -- ---------- fotky, vzpomínky, vzkazy ----------
 create or replace function set_photo(p_sid text, p_person text, p_data text) returns void
 language plpgsql security definer set search_path = public as $$
-declare s record;
+declare s record; d jsonb; alive boolean;
 begin
   select * into s from _writer(p_sid);
+  select data into d from people where id = p_person;
+  if d is null then raise exception 'neznama_osoba'; end if;
+  alive := case when d ? 'alive' then coalesce((d->>'alive')::boolean, true)
+                else coalesce((d->>'gen')::int, 1) < 0 or p_person = 'b1' end;
+  if not (s.prole = 'admin' or p_person = s.pid or not alive
+          or d->>'f' = s.pid or d->>'m' = s.pid
+          or exists(select 1 from managed where child_id = p_person and guardian_id = s.pid)) then
+    raise exception 'cizi_fotka';
+  end if;
   if p_data is null then delete from photos where person_id = p_person; return; end if;
   if p_data !~ '^data:image/(jpeg|png|webp);base64,' then raise exception 'spatna_fotka'; end if;
   insert into photos(person_id, data, by_id) values (p_person, p_data, s.pid)
@@ -339,6 +362,32 @@ begin
   select * into s from _writer(p_sid);
   if p_img is not null and p_img !~ '^data:image/(jpeg|png|webp);base64,' then raise exception 'spatna_fotka'; end if;
   insert into messages(author_id, text, img) values (s.pid, p_text, p_img);
+end $$;
+
+create or replace function get_photos(p_sid text, p_ids text[]) returns json
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _sess(p_sid);
+  return (select coalesce(json_object_agg(person_id, data), '{}') from photos where person_id = any(p_ids));
+end $$;
+
+create or replace function get_msg_img(p_sid text, p_id bigint) returns text
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _sess(p_sid);
+  return (select img from messages where id = p_id);
+end $$;
+
+create or replace function edit_memory(p_sid text, p_id bigint, p_text text) returns void
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _writer(p_sid);
+  if coalesce(trim(p_text), '') = '' then raise exception 'prazdny_vzkaz'; end if;
+  update memories set text = p_text where id = p_id and (author_id = s.pid or s.prole = 'admin');
+  if not found then raise exception 'neni_vase'; end if;
 end $$;
 
 create or replace function edit_message(p_sid text, p_id bigint, p_text text) returns void
@@ -518,13 +567,17 @@ begin
   return json_build_object('sid', v, 'me', p_child);
 end $$;
 
+-- úklid: vazby se do 'orig' už neukládají (oprava chyby, kdy zamítnutí změny mohlo smazat rodiče)
+update people set data = data #- '{orig,f}' #- '{orig,m}' #- '{orig,sp}' #- '{orig,sib}' where data ? 'orig';
+update people set data = data - 'orig' - 'edited' where data->'orig' = '{}'::jsonb;
+
 -- Funkce volatelné z webu
 revoke execute on function _age(text), _rand(int), _sess(text), _writer(text), _admin(text), _unlink(text), _needs_approval(text, text) from public, anon, authenticated;
 grant execute on function login(text, text), pair_create(), pair_claim(text, text, text), pair_poll(text),
   sessions_list(text), session_logout(text, text), get_all(text), get_messages(text, bigint),
   save_people(text, jsonb), delete_person(text, text), approve(text, text), reject(text, text),
   set_photo(text, text, text), add_memory(text, text, text), add_message(text, text, text),
-  delete_item(text, text, bigint), edit_message(text, bigint, text), react(text, text, bigint, text), tokens_ensure(text, text[]),
+  delete_item(text, text, bigint), edit_message(text, bigint, text), get_photos(text, text[]), get_msg_img(text, bigint), edit_memory(text, bigint, text), react(text, text, bigint, text), tokens_ensure(text, text[]),
   token_renew(text, text), set_role(text, text, text), admin_overview(text), set_settings(text, boolean, boolean),
   set_access(text, text[], text, text), approve_many(text, text[]), pending_count(),
   manage_child(text, text, boolean), act_as_child(text, text) to anon, authenticated;

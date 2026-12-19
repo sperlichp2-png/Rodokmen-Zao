@@ -409,7 +409,7 @@ const P = () => D.people;
 let SID = null; try { SID = localStorage.getItem(SIDKEY); } catch(e) {}
 const isAdmin = () => D.role === 'admin';
 const canWrite = () => D.role !== 'reader';
-const ERR = {neni_vase_dite:'Spravovat můžete jen profil svého dítěte.', dite_ma_15:'Dítě už má 15 let, spravuje se samo svým QR kódem.', nespravujete:'Profil tohoto dítěte nespravujete.', jste_za_dite:'Teď jste přepnutí na profil dítěte. Nejdřív se vraťte na svůj.', prazdny_vzkaz:'Vzkaz nemůže být prázdný.', jen_cteni:'Máte přístup jen ke čtení. O možnost upravovat požádejte Pavla.', sam_sebe:'Sám sobě práva správce odebrat nemůžete.', neprihlasen:'Přihlášení vypršelo, naskenujte prosím znovu svůj QR kód.', neplatny_kod:'Tento QR kód už neplatí. Požádejte Pavla o nový.', kod_vyprsel:'Kód na počítači už vypršel, obnovte stránku na počítači a zkuste to znovu.', jen_spravce:'Tohle může jen správce.', jen_neschvalene:'Smazat jde jen osobu, která ještě čeká na schválení.', neni_vase:'Smazat můžete jen osobu, kterou jste přidali vy.'};
+const ERR = {vazbu_meni_spravce:'Vazby (rodiče, partnera) může měnit jen správce. Chybějící můžete doplnit.', cizi_fotka:'Fotku můžete změnit sobě, svým dětem a zesnulým.', neznama_osoba:'Tato osoba už ve stromu není.', neni_vase_dite:'Spravovat můžete jen profil svého dítěte.', dite_ma_15:'Dítě už má 15 let, spravuje se samo svým QR kódem.', nespravujete:'Profil tohoto dítěte nespravujete.', jste_za_dite:'Teď jste přepnutí na profil dítěte. Nejdřív se vraťte na svůj.', prazdny_vzkaz:'Vzkaz nemůže být prázdný.', jen_cteni:'Máte přístup jen ke čtení. O možnost upravovat požádejte Pavla.', sam_sebe:'Sám sobě práva správce odebrat nemůžete.', neprihlasen:'Přihlášení vypršelo, naskenujte prosím znovu svůj QR kód.', neplatny_kod:'Tento QR kód už neplatí. Požádejte Pavla o nový.', kod_vyprsel:'Kód na počítači už vypršel, obnovte stránku na počítači a zkuste to znovu.', jen_spravce:'Tohle může jen správce.', jen_neschvalene:'Smazat jde jen osobu, která ještě čeká na schválení.', neni_vase:'Smazat můžete jen osobu, kterou jste přidali vy.'};
 async function rpc(fn, args = {}){
   const h = {'Content-Type':'application/json', apikey: CFG.key};
   if (/^eyJ/.test(CFG.key||'')) h.Authorization = 'Bearer ' + CFG.key;
@@ -418,6 +418,32 @@ async function rpc(fn, args = {}){
   if (!r.ok){ let m=t; try { m = JSON.parse(t).message || t; } catch(e) {} const err = new Error(ERR[m] || m); err.code = m; throw err; }
   return t ? JSON.parse(t) : null;
 }
+/* ---------- fotky: načítají se zvlášť a ukládají do mezipaměti prohlížeče ---------- */
+const PH = {}; let phNeed = new Set(), phTimer = null, phDb = null;
+function idb(){ if (phDb) return phDb; phDb = new Promise(res=>{ try { const r=indexedDB.open('nase-rodina-foto',1); r.onupgradeneeded=()=>r.result.createObjectStore('f'); r.onsuccess=()=>res(r.result); r.onerror=()=>res(null); } catch(e){ res(null); } }); return phDb; }
+async function idbGet(key){ const db=await idb(); if (!db) return null; return new Promise(res=>{ try { const q=db.transaction('f').objectStore('f').get(key); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); } catch(e){ res(null); } }); }
+async function idbPut(key, val){ const db=await idb(); if (!db) return; try { db.transaction('f','readwrite').objectStore('f').put(val, key); } catch(e){} }
+function phUrl(k){
+  const v = D.photos && D.photos[k]; if (!v) return '';
+  const c = PH[k]; if (c && c.v===v) return c.d;
+  phNeed.add(k); clearTimeout(phTimer); phTimer = setTimeout(loadPhotos, 30);
+  return c ? c.d : '';
+}
+async function loadPhotos(){
+  const ids=[...phNeed]; phNeed=new Set(); if (!ids.length || !SID) return;
+  let got=false; const miss=[];
+  for (const k of ids){ const v=D.photos[k]; const hit=await idbGet(k+'@'+v); if (hit){ PH[k]={v,d:hit}; got=true; } else miss.push(k); }
+  for (let i=0;i<miss.length;i+=30){
+    const part=miss.slice(i,i+30); const r=await rpc('get_photos',{p_sid:SID,p_ids:part}).catch(()=>null); if (!r) continue;
+    for (const k in r){ const v=D.photos[k]; PH[k]={v,d:r[k]}; idbPut(k+'@'+v, r[k]); got=true; }
+  }
+  if (got) render();
+}
+async function msgImg(id, el){
+  const key='m'+id; let d=await idbGet(key);
+  if (!d){ d=await rpc('get_msg_img',{p_sid:SID,p_id:id}).catch(()=>null); if (d) idbPut(key,d); }
+  if (d && el) el.src=d;
+}
 async function reload(){
   const d = await rpc('get_all', {p_sid: SID});
   D = d; D.people = D.people || {}; D.photos = D.photos || {};
@@ -425,7 +451,10 @@ async function reload(){
 async function commit(fn){
   const snap = JSON.parse(JSON.stringify(P()));
   const r = fn(); const ch = {};
-  for (const k in P()) if (JSON.stringify(P()[k]) !== JSON.stringify(snap[k])) ch[k] = P()[k];
+  for (const k in P()){ const a=snap[k], b=P()[k]; if (JSON.stringify(a)===JSON.stringify(b)) continue;
+    if (!a){ ch[k]=b; continue; }
+    const d={}; for (const f of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[f])!==JSON.stringify(b[f])) d[f] = (b[f]===undefined ? null : b[f]);
+    ch[k]=d; }
   if (Object.keys(ch).length){
     try { await rpc('save_people', {p_sid: SID, p_changes: ch}); await reload(); }
     catch(e){ D.people = snap; render(); toast('Nepodařilo se uložit: ' + e.message); throw e; }
@@ -608,7 +637,7 @@ function render(){
     const p=P()[n.id], dead=!living(n.id);
     const ML = myLine();
     const cls = ['card', n.partner?'partner':'', n.root?'root':'', n.dup?'dup':'', (p.pending||p.edited)&&!n.dup?'pend':'', S.sel===n.id&&!n.dup?'sel':'', !n.dup&&n.id===D.me?'me':(!n.dup&&ML.has(n.id)?'mine':'')].join(' ');
-    const ph = D.photos[n.id];
+    const ph = phUrl(n.id);
     const av = ph ? `background-image:url(${ph})` : `background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`;
     h += `<div class="${cls}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px" role="button" tabindex="0">${!n.dup&&n.id===D.me?'<span class="mebadge">VY</span>':''}
       <span class="av" style="${av}">${ph?'':esc(initials(p.n))}<i style="background:${dotOf(n.id)}"></i></span>
@@ -742,7 +771,7 @@ function renderPanel(){
   }
   const p=P()[k], dead=!living(k);
   const st = STATUS[(p.pending||p.edited)?'a':(p.c||'o')];
-  const ph = D.photos[k];
+  const ph = phUrl(k);
   const av = ph ? `background-image:url(${ph})` : `background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`;
   const chips = ids => ids.length ? `<div class="chips">${ids.map(c=>`<button class="chip" data-go="${c}">${esc(short(c))}${yr(P()[c].b)?' <span style="color:#5E6863">'+yr(P()[c].b)+'</span>':''}</button>`).join('')}</div>` : '<span class="empty" style="padding-top:6px">—</span>';
   const pc = parentsOf(k).length;
@@ -783,8 +812,8 @@ function renderPanel(){
     ${(p.facts||[]).length?`<details><summary>Co víme z matrik (${p.facts.length})</summary><ul>${p.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></details>`:''}
     <div class="sec"><h3>Vzpomínky rodiny</h3>
       <div style="display:flex;flex-direction:column;gap:10px">
-      ${mem.map(m=>`<div class="mem"><div class="who">${avHtml(m.who,28)}${esc(ex(m.who)?short(m.who):'?')}<small>${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div><p>${mentionHtml(m.text)}</p>
-        ${reactBar(m,'memory')}</div>`).join('')}
+      ${mem.map(m=>`<div class="mem"><div class="who">${avHtml(m.who,28)}${esc(ex(m.who)?short(m.who):'?')}<small>${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div><p data-memtext="${m.id}">${mentionHtml(m.text)}</p>
+        ${reactBar(m,'memory')}${(m.who===D.me||isAdmin())&&canWrite()?`<div style="display:flex;gap:10px;font-size:12.5px">${m.who===D.me?`<button type="button" class="del" style="margin:0" data-memedit="${m.id}">upravit</button>`:''}<button type="button" class="del" style="margin:0" data-memdel="${m.id}">smazat</button></div>`:''}</div>`).join('')}
       ${canWrite()?`<textarea id="memtxt" data-mention placeholder="${dead?'Napište, co si o '+esc(short(k))+' pamatujete nebo co se v rodině vypráví… (@ označí osobu)':'Napište vzpomínku nebo příhodu… (@ označí osobu)'}"></textarea>
       <div><button class="btn pri" id="memadd">Přidat vzpomínku</button></div>`:''}
       </div>
@@ -796,7 +825,7 @@ function renderPanel(){
     <div class="foot">
       ${canWrite()?'<button class="btn" id="edit">Upravit údaje</button>':''}
       ${isRoot?'':`<button class="btn" id="reroot">Strom od této osoby</button>`}
-      ${p.pending && (isAdmin() || p.by===D.me)?`<button class="btn" id="del" style="color:#9B2C2C">Smazat</button>`:''}
+      ${(p.pending && p.by===D.me) || isAdmin() ?`<button class="btn" id="del" style="color:#9B2C2C">Smazat osobu</button>`:''}
       ${isAdmin() && living(k)?`<button class="btn" id="renew">Nový QR kód</button>`:''}
     </div>`;
 }
@@ -811,6 +840,15 @@ document.getElementById('pn').addEventListener('click', e=>{
   if (t.id==='kidon'){ rpc('manage_child',{p_sid:SID,p_child:S.sel,p_on:true}).then(reload).then(()=>{ render(); toast('Profil dítěte teď spravujete. Přepnete se tlačítkem v kartě nebo v menu pod svým jménem.'); }).catch(e=>toast(e.message)); return; }
   if (t.id==='kidoff'){ if (!confirm('Přestat spravovat profil tohoto dítěte?')) return; rpc('manage_child',{p_sid:SID,p_child:S.sel,p_on:false}).then(reload).then(()=>{ render(); toast('Správa zrušena.'); }).catch(e=>toast(e.message)); return; }
   if (t.id==='kidgo'){ switchToChild(S.sel); return; }
+  if (t.dataset.memdel){ if (!confirm('Smazat tuto vzpomínku?')) return; rpc('delete_item',{p_sid:SID,p_kind:'memory',p_id:+t.dataset.memdel}).then(reload).then(()=>{ renderPanel(); toast('Vzpomínka smazána.'); }).catch(e=>toast(e.message)); return; }
+  if (t.dataset.memedit){ const id=+t.dataset.memedit, m=D.memories.find(x=>x.id===id), el=document.querySelector(`[data-memtext="${id}"]`); if (!m||!el) return;
+    const map={}; const plain=m.text.replace(/@\[([^\]]+)\]\(([\w-]+)\)/g,(x,n,pid)=>{ map['@'+n]=pid; return '@'+n; });
+    el.innerHTML=`<textarea data-mention style="min-height:70px">${esc(plain)}</textarea><span style="display:flex;gap:6px;margin-top:6px"><button type="button" class="btn pri" data-memsave>Uložit</button><button type="button" class="btn" data-memcancel>Zrušit</button></span>`;
+    const ta=el.querySelector('textarea'); MENT.set(ta,map); ta.focus();
+    el.querySelector('[data-memcancel]').onclick=ev=>{ ev.stopPropagation(); renderPanel(); };
+    el.querySelector('[data-memsave]').onclick=async ev=>{ ev.stopPropagation(); const txt=applyMentions(ta, ta.value.trim()); if (!txt) return;
+      try { await rpc('edit_memory',{p_sid:SID,p_id:id,p_text:txt}); m.text=txt; renderPanel(); toast('Uloženo.'); } catch(er){ toast(er.message); } };
+    return; }
   if (t.id==='approve'){ rpc('approve',{p_sid:SID,p_id:S.sel}).then(reload).then(()=>{ render(); toast('Schváleno.'); }).catch(e=>toast(e.message)); return; }
   if (t.id==='reject'){ const pend=P()[S.sel].pending; if (!confirm(pend?'Zamítnout a smazat tuto osobu?':'Zamítnout změnu a vrátit původní údaje?')) return;
     rpc('reject',{p_sid:SID,p_id:S.sel}).then(reload).then(()=>{ if (!ex(S.sel)) S.sel=null; if (!S.root.every(ex)) S.root=DEFAULT_ROOT.slice(); render(); toast('Zamítnuto.'); }).catch(e=>toast(e.message)); return; }
@@ -824,7 +862,7 @@ document.getElementById('pn').addEventListener('click', e=>{
 document.getElementById('close').onclick=()=>document.getElementById('panel').classList.remove('open');
 document.getElementById('file').onchange = e=>{
   const f=e.target.files[0]; e.target.value=''; if (!f || !S.sel) return;
-  const who=S.sel; openCrop(f, data=>{ rpc('set_photo',{p_sid:SID,p_person:who,p_data:data}).then(()=>{ D.photos[who]=data; render(); toast('Fotka je uložená.'); }).catch(e=>toast(e.message)); });
+  const who=S.sel; openCrop(f, data=>{ rpc('set_photo',{p_sid:SID,p_person:who,p_data:data}).then(()=>{ const v=Math.floor(Date.now()/1000); D.photos[who]=v; PH[who]={v,d:data}; idbPut(who+'@'+v,data); render(); toast('Fotka je uložená.'); }).catch(e=>toast(e.message)); });
 };
 function openCrop(file, done){
   const url=URL.createObjectURL(file), img=new Image();
@@ -942,8 +980,9 @@ function afterAdd(id, k){
   document.getElementById('panel').classList.add('open');
 }
 function removePerson(id){
-  const p=P()[id]; if (!p.pending) return;
-  if (!confirm(`Smazat ${p.n} ze stromu?`)) return;
+  const p=P()[id]; if (!p.pending && !isAdmin()) return;
+  const links=[...parentsOf(id), ...partnersOf(id), ...childrenOf(id)].length;
+  if (!confirm(p.pending ? `Smazat ${p.n} ze stromu?` : `Opravdu smazat ${p.n} ze stromu?\n\nOsoba je už schválená${links?` a má ${links} vazeb (rodiče, partner, děti) – ty se zruší`:''}. Smazání nejde vrátit.`)) return;
   rpc('delete_person',{p_sid:SID,p_id:id}).then(reload).then(()=>{ S.sel=null; if (!S.root.every(ex)) S.root=DEFAULT_ROOT.slice(); save(); render(); }).catch(e=>toast(e.message));
 }
 function openEdit(k){
@@ -991,7 +1030,7 @@ function minor(k){ const y=+yr(P()[k].b); return y && (new Date().getFullYear()-
 function mentionHtml(text){
   return esc(text).replace(/@\[([^\]]+)\]\(([\w-]+)\)/g, (m,n,id)=> ex(id) ? `<button type="button" class="ment" data-go="${id}">@${n}</button>` : '@'+n);
 }
-function avHtml(k, size){ const p=P()[k]||{n:'?'}; const dead=ex(k)&&!living(k); return `<span class="av" style="${size?`width:${size}px;height:${size}px;`:''}${D.photos[k]?`background-image:url(${D.photos[k]})`:`background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`}">${D.photos[k]?'':esc(initials(p.n))}</span>`; }
+function avHtml(k, size){ const p=P()[k]||{n:'?'}; const dead=ex(k)&&!living(k); return `<span class="av" style="${size?`width:${size}px;height:${size}px;`:''}${phUrl(k)?`background-image:url(${phUrl(k)})`:`background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`}">${phUrl(k)?'':esc(initials(p.n))}</span>`; }
 const REACT = [['h','❤️'],['s','😊'],['l','😂'],['t','🙏']];
 function reactBar(m, kind){ m.r=m.r||{}; return `<div class="reacts">${REACT.map(([r,e])=>{ const who=m.r[r]||[]; return `<button type="button" data-cr="${kind}:${m.id}:${r}" class="${who.includes(me())?'on':''}" title="${esc(who.map(short).join(', '))}">${e} ${who.length||''}</button>`; }).join('')}</div>`; }
 const me = () => D.me;
@@ -1000,9 +1039,10 @@ async function doReact(spec){ const [kind,id,e]=spec.split(':'); const r=await r
 function renderChat(keepScroll){
   document.getElementById('cf').style.display = canWrite() ? '' : 'none';
   const box=document.getElementById('msgs');
-  box.innerHTML = D.messages.length ? D.messages.map((m,i)=>`<div class="msg ${m.who===me()?'me':''}">${avHtml(m.who,38)}<div class="bub"><div class="who">${esc(ex(m.who)?short(m.who):'?')}${m.who===me()&&canWrite()?`<button type="button" class="del" data-editmsg="${m.id}">upravit</button>`:''}${m.who===me()||isAdmin()?`<button type="button" class="del" style="margin-left:${m.who===me()&&canWrite()?'0':'auto'}" data-delmsg="${m.id}" title="Smazat vzkaz">smazat</button>`:''}<small>${new Date(m.t).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}</small></div><p data-msgtext="${m.id}">${mentionHtml(m.text)}${m.e?' <small style="color:#5E6863">(upraveno)</small>':''}</p>${m.img?`<img src="${m.img}" alt="">`:''}${reactBar(m,'message')}</div></div>`).join('')
+  box.innerHTML = D.messages.length ? D.messages.map((m,i)=>`<div class="msg ${m.who===me()?'me':''}">${avHtml(m.who,38)}<div class="bub"><div class="who">${esc(ex(m.who)?short(m.who):'?')}${m.who===me()&&canWrite()?`<button type="button" class="del" data-editmsg="${m.id}">upravit</button>`:''}${m.who===me()||isAdmin()?`<button type="button" class="del" style="margin-left:${m.who===me()&&canWrite()?'0':'auto'}" data-delmsg="${m.id}" title="Smazat vzkaz">smazat</button>`:''}<small>${new Date(m.t).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}</small></div><p data-msgtext="${m.id}">${mentionHtml(m.text)}${m.e?' <small style="color:#5E6863">(upraveno)</small>':''}</p>${m.img?`<img data-msgimg="${m.id}" alt="" style="min-height:80px;background:#EEEAE2">`:''}${reactBar(m,'message')}</div></div>`).join('')
     : '<div class="empty" style="text-align:center;padding:40px 0">Zatím tu nejsou žádné vzkazy. Napište první!</div>';
   document.getElementById('chatcnt').hidden = true;
+  box.querySelectorAll('img[data-msgimg]').forEach(el=>msgImg(+el.dataset.msgimg, el));
   if (!keepScroll) setTimeout(()=>{ const w=document.getElementById('chatv'); w.scrollTop=w.scrollHeight; }, 0);
 }
 document.getElementById('msgs').addEventListener('click', e=>{
@@ -1051,11 +1091,10 @@ function editMsg(id){
   const m=D.messages.find(x=>x.id===id); if (!m) return;
   const map={}; const plain=m.text.replace(/@\[([^\]]+)\]\(([\w-]+)\)/g,(x,n,pid)=>{ map['@'+n]=pid; return '@'+n; });
   const p=document.querySelector(`[data-msgtext="${id}"]`); if (!p) return;
-  p.innerHTML=`<textarea style="min-height:70px">${esc(plain)}</textarea><span style="display:flex;gap:6px;margin-top:6px"><button type="button" class="btn pri" data-save>Uložit</button><button type="button" class="btn" data-cancel>Zrušit</button></span>`;
-  const ta=p.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  p.innerHTML=`<textarea data-mention style="min-height:70px">${esc(plain)}</textarea><span style="display:flex;gap:6px;margin-top:6px"><button type="button" class="btn pri" data-save>Uložit</button><button type="button" class="btn" data-cancel>Zrušit</button></span>`;
+  const ta=p.querySelector('textarea'); MENT.set(ta, map); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
   p.querySelector('[data-cancel]').onclick=e=>{ e.stopPropagation(); renderChat(true); };
-  p.querySelector('[data-save]').onclick=async e=>{ e.stopPropagation(); let t=ta.value.trim(); if (!t) return;
-    for (const n of Object.keys(map).sort((a,b)=>b.length-a.length)) t=t.split(n).join(`@[${n.slice(1)}](${map[n]})`);
+  p.querySelector('[data-save]').onclick=async e=>{ e.stopPropagation(); let t=applyMentions(ta, ta.value.trim()); if (!t) return;
     try { await rpc('edit_message',{p_sid:SID,p_id:id,p_text:t}); m.text=t; m.e=true; renderChat(true); } catch(er){ toast(er.message); } };
 }
 async function pollChat(){
@@ -1335,7 +1374,7 @@ function renderMobile(){
   let f = S.mfocus && ex(S.mfocus) ? S.mfocus : (ex(D.me) ? D.me : DEFAULT_ROOT[0]);
   if (!ex(f)) return;
   const p=P()[f], par=parentsOf(f), sp=partnersOf(f), kids=childrenOf(f), sibs=siblingsOf(f);
-  const ph=D.photos[f], dead=!living(f);
+  const ph=phUrl(f), dead=!living(f);
   let anc='', gen=[f], lvl=0; const GL=['','Rodiče','Prarodiče','Praprarodiče'];
   while (true){ const next=[...new Set(gen.flatMap(parentsOf))]; if (!next.length || lvl>12) break; lvl++;
     anc+=`<div class="gen"><div class="lbl">${GL[lvl]||(lvl+'. generace')}</div><div class="cards">${next.map(mcard).join('')}</div></div>`; gen=next; }
@@ -1413,7 +1452,7 @@ async function boot(){
       const r=view.getBoundingClientRect(); const rs=S.root.map(k=>LAY.pos[k]).filter(Boolean);
       if (rs.length && r.width>820){ const cy=(rs[0].y+rs[rs.length-1].y)/2+CH/2; T={s:0.7, x:r.width*0.5-(rs[0].x+CW/2)*0.7, y:r.height/2-cy*0.7}; apply(false); } else fit(false);
     }
-    if (justLogged && ex(D.me)){ S.sel=null; S.mfocus=D.me; if (!LAY.pos[D.me]){ setRootAround(D.me,false); } render(); if (!isMobileView()) centerOn(D.me,false,0.8);
+    if (justLogged && ex(D.me)){ S.sel=null; S.mfocus=D.me; if (!LAY.pos[D.me] || [...myLine()].some(k=>!LAY.pos[k])){ setRootAround(D.me,false); } render(); if (!isMobileView()) centerOn(D.me,false,0.8);
       toast(myLine().size>1 ? 'Vítejte! Zlatě je vyznačená vaše karta a přímá linie k nejstarším předkům.' : 'Vítejte! Vaše karta je vyznačená zlatě.'); }
     if (pendingPair) confirmPair(pendingPair);
     if (isAdmin()){ const n=pendingIds().length; if (n) toast(`Ke schválení čeká ${n} ${n===1?'změna':n<5?'změny':'změn'}.`, 'Zobrazit', ()=>{ S.asub='pend'; tab('admin'); }); }

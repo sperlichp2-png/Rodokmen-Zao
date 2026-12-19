@@ -1281,7 +1281,7 @@ async function renderAdmin(){
         <select id="bauto"><option value="">schvalování – neměnit</option>${Object.entries(AUTOL).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
         <button class="btn pri" id="bapply">Použít</button></div>
       <table class="mt"><thead><tr><th></th><th>Jméno</th><th>Přístup</th><th>Jeho změny</th><th class="hide-m">Naposledy</th></tr></thead><tbody>
-      ${all.map(k=>{ const m=M[k]; const me_=k===D.me; return `<tr><td><input type="checkbox" data-mk="${k}" ${me_?'disabled':''}></td><td><b>${esc(P()[k].n)}</b>${m?'':'<br><small>zatím bez QR kódu</small>'}</td>
+      ${all.map(k=>{ const m=M[k]; const me_=k===D.me; return `<tr><td><input type="checkbox" data-mk="${k}" ${me_?'disabled':''}></td><td><b>${esc(P()[k].n)}</b>${yr(P()[k].b)?` <small>(${yr(P()[k].b)})</small>`:''}${m?'':'<br><small>zatím bez QR kódu</small>'}</td>
         <td>${me_?'Správce (vy)':`<select data-mrole="${k}">${Object.entries(ROLEL).map(([r,l])=>`<option value="${r}" ${(m?m.role:'member')===r?'selected':''}>${l}</option>`).join('')}</select>`}</td>
         <td>${me_||(m&&m.role==='admin')?'<small>bez schvalování</small>':`<select data-mauto="${k}">${Object.entries(AUTOL).map(([a,l])=>`<option value="${a}" ${autoKey(m&&m.auto)===a?'selected':''}>${l}</option>`).join('')}</select>`}</td>
         <td class="hide-m"><small>${m&&m.seen?new Date(m.seen).toLocaleDateString('cs-CZ')+(m.devices>1?` · ${m.devices} zařízení`:''):(m?'ještě nepřihlášen/a':'—')}</small></td></tr>`; }).join('')}

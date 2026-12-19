@@ -284,6 +284,7 @@ body.t-chat #app, body.t-admin #app, body:not(.t-tree) .search, body:not(.t-tree
     <button class="btn" id="pendbtn" hidden></button>
     <button class="who-btn" id="whobtn" aria-haspopup="menu"></button>
     <div id="umenu" role="menu">
+      <div id="umkids"></div>
       <button data-um="pair">💻 Přihlásit počítač</button>
       <button data-um="devices">📱 Moje přihlášená zařízení</button>
       <button data-um="me">👤 Moje karta ve stromu</button>
@@ -367,7 +368,7 @@ body.t-chat #app, body.t-admin #app, body:not(.t-tree) .search, body:not(.t-tree
 <script>
 const DEFAULT_ROOT = ['z1','b1'];
 const CFG = window.NR_CONFIG || {};
-const UIKEY = 'nase-rodina-ui', SIDKEY = 'nase-rodina-sid';
+const UIKEY = 'nase-rodina-ui', SIDKEY = 'nase-rodina-sid', PARENTKEY = 'nase-rodina-sid-rodic';
 const APP_URL = CFG.appUrl || (location.origin + location.pathname);
 const CW=184, CH=52, SLOT=62, COL=256;
 const DOT = {o:'#2D6A55', r:'#3F5A8F', n:'#C9A227', a:'#B4602D'};
@@ -380,7 +381,7 @@ const P = () => D.people;
 let SID = null; try { SID = localStorage.getItem(SIDKEY); } catch(e) {}
 const isAdmin = () => D.role === 'admin';
 const canWrite = () => D.role !== 'reader';
-const ERR = {prazdny_vzkaz:'Vzkaz nemůže být prázdný.', jen_cteni:'Máte přístup jen ke čtení. O možnost upravovat požádejte Pavla.', sam_sebe:'Sám sobě práva správce odebrat nemůžete.', neprihlasen:'Přihlášení vypršelo, naskenujte prosím znovu svůj QR kód.', neplatny_kod:'Tento QR kód už neplatí. Požádejte Pavla o nový.', kod_vyprsel:'Kód na počítači už vypršel, obnovte stránku na počítači a zkuste to znovu.', jen_spravce:'Tohle může jen správce.', jen_neschvalene:'Smazat jde jen osobu, která ještě čeká na schválení.', neni_vase:'Smazat můžete jen osobu, kterou jste přidali vy.'};
+const ERR = {neni_vase_dite:'Spravovat můžete jen profil svého dítěte.', dite_ma_15:'Dítě už má 15 let, spravuje se samo svým QR kódem.', nespravujete:'Profil tohoto dítěte nespravujete.', jste_za_dite:'Teď jste přepnutí na profil dítěte. Nejdřív se vraťte na svůj.', prazdny_vzkaz:'Vzkaz nemůže být prázdný.', jen_cteni:'Máte přístup jen ke čtení. O možnost upravovat požádejte Pavla.', sam_sebe:'Sám sobě práva správce odebrat nemůžete.', neprihlasen:'Přihlášení vypršelo, naskenujte prosím znovu svůj QR kód.', neplatny_kod:'Tento QR kód už neplatí. Požádejte Pavla o nový.', kod_vyprsel:'Kód na počítači už vypršel, obnovte stránku na počítači a zkuste to znovu.', jen_spravce:'Tohle může jen správce.', jen_neschvalene:'Smazat jde jen osobu, která ještě čeká na schválení.', neni_vase:'Smazat můžete jen osobu, kterou jste přidali vy.'};
 async function rpc(fn, args = {}){
   const h = {'Content-Type':'application/json', apikey: CFG.key};
   if (/^eyJ/.test(CFG.key||'')) h.Authorization = 'Bearer ' + CFG.key;
@@ -730,7 +731,14 @@ function renderPanel(){
     ${isAdmin() && (p.pending||p.edited) ? `<div class="apprbox"><b>${p.pending?'Nová osoba – čeká na schválení':'Změna údajů – čeká na schválení'}</b>${p.by&&ex(p.by)?`<span>Přidal/a: ${esc(short(p.by))}</span>`:''}
       ${p.orig?`<ul>${Object.keys(p.orig).filter(f=>!['f','m','sp','sib'].includes(f)).map(f=>`<li>${esc(FIELD[f]||f)}: <s>${esc(fmtv(p.orig[f]))}</s> → <b>${esc(fmtv(p[f]))}</b></li>`).join('')}</ul>`:''}
       <div class="foot"><button class="btn pri" id="approve">Schválit</button><button class="btn" id="reject">${p.pending?'Zamítnout a smazat':'Zamítnout (vrátit původní)'}</button></div></div>` : ''}
-    ${isAdmin() && living(k) && k!==D.me ? `<div class="sec"><h3>Přístup do aplikace</h3>
+    ${isMyKid(k) && canWrite() && (ageOf(k)===null || ageOf(k)<15) ? `<div class="sec"><h3>Profil dítěte</h3>
+      ${(D.managed||[]).includes(k)
+        ? `<div class="foot"><button class="btn pri" id="kidgo">👶 Přepnout na ${esc(short(k).split(' ')[0])}</button><button class="btn" id="kidoff">Zrušit správu</button></div>
+           <div class="meta" style="margin-top:6px;font-size:12.5px">Po přepnutí přidáváte fotky, vzpomínky a vzkazy za dítě. Zpět se vrátíte tlačítkem nahoře.</div>`
+        : `<button class="btn pri" id="kidon">Spravovat profil dítěte</button>
+           <div class="meta" style="margin-top:6px;font-size:12.5px">Dítě nepotřebuje vlastní QR kód – vy se na jeho profil přepnete a můžete za něj psát a přidávat fotky. Platí do 15 let.</div>`}
+    </div>` : ''}
+    ${isAdmin() && living(k) && k!==D.me && !D.guardian ? `<div class="sec"><h3>Přístup do aplikace</h3>
       <div class="seg" id="roleseg">${[['reader','Jen čtení'],['member','Čtení i zápis'],['admin','Správce']].map(([r,l])=>`<button type="button" data-role="${r}" class="${((D.roles||{})[k]||'member')===r?'on':''}">${l}</button>`).join('')}</div>
       <div class="meta" style="margin-top:6px;font-size:12.5px">${(D.roles||{})[k]?'':'Zatím nemá QR kód – vytvoří se ve Správě → QR kódy. '}Jen čtení: prohlíží a dává reakce. Čtení i zápis: přidává osoby, fotky, vzpomínky a vzkazy.</div></div>` : ''}
     ${canWrite() ? `<div class="sec"><h3>Přidat do rodiny</h3>
@@ -770,6 +778,9 @@ document.getElementById('pn').addEventListener('click', e=>{
   if (t.id==='memadd'){ const v=document.getElementById('memtxt').value.trim(); if (!v) return; t.disabled=true;
     rpc('add_memory',{p_sid:SID,p_person:S.sel,p_text:v}).then(reload).then(()=>{ renderPanel(); toast('Vzpomínka je uložená.'); }).catch(e=>{ t.disabled=false; toast(e.message); }); return; }
   if (t.dataset.role){ const k=S.sel, r=t.dataset.role; rpc('set_role',{p_sid:SID,p_person:k,p_role:r}).then(()=>{ D.roles=D.roles||{}; D.roles[k]=r; renderPanel(); toast('Přístup změněn.'); }).catch(e=>toast(e.message)); return; }
+  if (t.id==='kidon'){ rpc('manage_child',{p_sid:SID,p_child:S.sel,p_on:true}).then(reload).then(()=>{ render(); toast('Profil dítěte teď spravujete. Přepnete se tlačítkem v kartě nebo v menu pod svým jménem.'); }).catch(e=>toast(e.message)); return; }
+  if (t.id==='kidoff'){ if (!confirm('Přestat spravovat profil tohoto dítěte?')) return; rpc('manage_child',{p_sid:SID,p_child:S.sel,p_on:false}).then(reload).then(()=>{ render(); toast('Správa zrušena.'); }).catch(e=>toast(e.message)); return; }
+  if (t.id==='kidgo'){ switchToChild(S.sel); return; }
   if (t.id==='approve'){ rpc('approve',{p_sid:SID,p_id:S.sel}).then(reload).then(()=>{ render(); toast('Schváleno.'); }).catch(e=>toast(e.message)); return; }
   if (t.id==='reject'){ const pend=P()[S.sel].pending; if (!confirm(pend?'Zamítnout a smazat tuto osobu?':'Zamítnout změnu a vrátit původní údaje?')) return;
     rpc('reject',{p_sid:SID,p_id:S.sel}).then(reload).then(()=>{ if (!ex(S.sel)) S.sel=null; if (!S.root.every(ex)) S.root=DEFAULT_ROOT.slice(); render(); toast('Zamítnuto.'); }).catch(e=>toast(e.message)); return; }
@@ -894,7 +905,8 @@ function afterAdd(id, k){
   if (!LAY.pos[id]){ setRootAround(k, false); render(); }
   if (!LAY.pos[id]){ setRootAround(id, false); render(); }
   const isDef = S.root.join()===DEFAULT_ROOT.join();
-  toast(`${short(id)} je ve stromu.${isAdmin()?'':' Čeká na schválení.'}`, isDef?null:'Zpět na celý rod', isDef?null:resetRoot);
+  if (isMyKid(id) && (ageOf(id)===null || ageOf(id)<15)) toast(`${short(id)} je ve stromu. Chcete spravovat jeho profil?`, 'Spravovat', ()=>rpc('manage_child',{p_sid:SID,p_child:id,p_on:true}).then(reload).then(()=>{ render(); toast('Profil dítěte teď spravujete.'); }).catch(e=>toast(e.message)));
+  else toast(`${short(id)} je ve stromu.${isAdmin()?'':' Čeká na schválení.'}`, isDef?null:'Zpět na celý rod', isDef?null:resetRoot);
   centerOn(id, true, 0.9);
   const el = cards.querySelector(`.card[data-id="${id}"]`); if (el) el.classList.add('flash');
   document.getElementById('panel').classList.add('open');
@@ -1202,9 +1214,30 @@ document.getElementById('adminv').addEventListener('change', async e=>{
     catch(er){ toast(er.message); renderAdmin(); } }
 });
 function setSid(v){ SID=v; try { if (v) localStorage.setItem(SIDKEY, v); else localStorage.removeItem(SIDKEY); } catch(e) {} }
+const ageOf = k => { const y=+yr(P()[k].b); return y ? new Date().getFullYear()-y : null; };
+const isMyKid = k => [P()[k].f, P()[k].m].includes(D.me) && !D.guardian;
+async function switchToChild(k){
+  try { const r = await rpc('act_as_child',{p_sid:SID,p_child:k}); try { localStorage.setItem(PARENTKEY, SID); } catch(e) {} setSid(r.sid); S.sel=k; save(); await boot(); toast(`Teď jste v profilu: ${short(k)}. Co přidáte, bude pod jeho jménem.`); }
+  catch(e){ toast(e.message); }
+}
+async function switchBack(){
+  let ps=null; try { ps = localStorage.getItem(PARENTKEY); } catch(e) {}
+  const list = await rpc('sessions_list',{p_sid:SID}).catch(()=>[]); const cur=(list||[]).find(x=>x.current);
+  if (cur) await rpc('session_logout',{p_sid:SID,p_key:cur.key}).catch(()=>{});
+  try { localStorage.removeItem(PARENTKEY); } catch(e) {}
+  setSid(ps); if (!ps){ location.reload(); return; } await boot(); toast('Jste zpět ve svém profilu.');
+}
 function renderWho(){
   const b=document.getElementById('whobtn'); if (!ex(D.me)) { b.innerHTML=''; return; }
   b.innerHTML = `${avHtml(D.me,30)}<span class="nm">${esc(short(D.me).split(' ')[0])}</span>`;
+  b.style.borderColor = D.guardian ? '#B4602D' : '';
+  document.getElementById('qrtab').hidden = !isAdmin();
+  const kids = (D.managed||[]).filter(ex);
+  document.getElementById('umkids').innerHTML = D.guardian && ex(D.guardian)
+    ? `<button data-um="back" style="font-weight:600;color:#8A4B21">↩ Zpět na můj profil (${esc(short(D.guardian))})</button>`
+    : kids.map(k=>`<button data-um="kid" data-kid="${k}">👶 Přepnout na ${esc(short(k).split(' ')[0])}</button>`).join('');
+  const pbk=document.getElementById('pendbtn');
+  if (D.guardian && ex(D.guardian)){ pbk.hidden=false; pbk.textContent='↩ Zpět na můj profil'; pbk.style.borderColor='#B4602D'; pbk.style.color='#8A4B21'; pbk.onclick=switchBack; return; }
   document.getElementById('qrtab').hidden = !isAdmin();
   const pend = Object.keys(P()).filter(k=>P()[k].pending||P()[k].edited);
   const pb=document.getElementById('pendbtn'); pb.hidden = !isAdmin() || !pend.length;
@@ -1221,6 +1254,8 @@ um.addEventListener('click', async e=>{
   const b=e.target.closest('[data-um]'); if (!b) return; um.style.display='none';
   const a=b.dataset.um;
   if (a==='me'){ goPerson(D.me); }
+  if (a==='kid'){ switchToChild(b.dataset.kid); }
+  if (a==='back'){ switchBack(); }
   if (a==='logout'){ if (!confirm('Odhlásit se na tomto zařízení?')) return; const list=await rpc('sessions_list',{p_sid:SID}).catch(()=>[]); const cur=(list||[]).find(x=>x.current); if (cur) await rpc('session_logout',{p_sid:SID,p_key:cur.key}).catch(()=>{}); setSid(null); location.reload(); }
   if (a==='pair'){ infoDlg('Přihlásit počítač', `<p class="story">1. Na počítači otevřete adresu<br><b>${esc(APP_URL.replace(/^https?:\/\//,''))}</b></p><p class="story">2. Na obrazovce se ukáže QR kód. Naskenujte ho fotoaparátem tohoto telefonu.</p><p class="story">3. Telefon se zeptá, jestli počítač přihlásit – potvrďte. Hotovo, počítač si přihlášení zapamatuje.</p>`); }
   if (a==='devices'){ const list=await rpc('sessions_list',{p_sid:SID}).catch(er=>{ toast(er.message); return null; }); if (!list) return;

@@ -63,6 +63,16 @@ alter table messages add column if not exists edited_at timestamptz;
 -- auto: null = podle celkového nastavení, true = bez schvalování, false = vždy schvalovat
 alter table access_tokens add column if not exists auto boolean;
 create table if not exists settings (key text primary key, value jsonb not null);
+-- rodič spravuje profil dítěte do 15 let
+create table if not exists managed (
+  child_id text not null references people(id) on delete cascade,
+  guardian_id text not null references people(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (child_id, guardian_id)
+);
+alter table managed enable row level security;
+revoke all on managed from anon, authenticated;
+alter table sessions add column if not exists guardian_id text;
 insert into settings(key, value) values ('approve_new', 'true'), ('approve_edits', 'true') on conflict (key) do nothing;
 alter table settings enable row level security;
 revoke all on settings from anon, authenticated;
@@ -201,6 +211,8 @@ begin
   select * into s from _sess(p_sid);
   return json_build_object(
     'me', s.pid, 'role', s.prole,
+    'managed', (select coalesce(json_agg(child_id), '[]') from managed where guardian_id = s.pid),
+    'guardian', (select guardian_id from sessions where sid = p_sid),
     'roles', case when s.prole = 'admin' then (select coalesce(json_object_agg(person_id, role), '{}') from access_tokens where not revoked) else null end,
     'people', (select coalesce(json_object_agg(id, data), '{}') from people),
     'photos', (select coalesce(json_object_agg(person_id, data), '{}') from photos),
@@ -472,12 +484,47 @@ language sql security definer set search_path = public as $$
   select count(*)::int from people where coalesce((data->>'pending')::boolean, false) or coalesce((data->>'edited')::boolean, false)
 $$;
 
+create or replace function _age(p_id text) returns int
+language sql stable security definer set search_path = public as $$
+  select extract(year from now())::int - (substring(data->>'b' from '(\d{4})'))::int from people where id = p_id
+$$;
+
+create or replace function manage_child(p_sid text, p_child text, p_on boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare s record; d jsonb; a int;
+begin
+  select * into s from _writer(p_sid);
+  if exists(select 1 from sessions where sid = p_sid and guardian_id is not null) then raise exception 'jste_za_dite'; end if;
+  select data into d from people where id = p_child;
+  if d is null then raise exception 'neznama_osoba'; end if;
+  if not p_on then delete from managed where child_id = p_child and guardian_id = s.pid; return; end if;
+  if coalesce(d->>'f', '') <> s.pid and coalesce(d->>'m', '') <> s.pid then raise exception 'neni_vase_dite'; end if;
+  a := _age(p_child);
+  if a is not null and a >= 15 then raise exception 'dite_ma_15'; end if;
+  insert into managed(child_id, guardian_id) values (p_child, s.pid) on conflict do nothing;
+end $$;
+
+create or replace function act_as_child(p_sid text, p_child text) returns json
+language plpgsql security definer set search_path = public as $$
+declare s record; v text; a int;
+begin
+  select * into s from _writer(p_sid);
+  if not exists(select 1 from managed where child_id = p_child and guardian_id = s.pid) then raise exception 'nespravujete'; end if;
+  a := _age(p_child);
+  if a is not null and a >= 15 then raise exception 'dite_ma_15'; end if;
+  v := _rand(32);
+  insert into sessions(sid, person_id, role, device, guardian_id)
+    values (v, p_child, 'member', 'spravuje rodič', s.pid);
+  return json_build_object('sid', v, 'me', p_child);
+end $$;
+
 -- Funkce volatelné z webu
-revoke execute on function _rand(int), _sess(text), _writer(text), _admin(text), _unlink(text), _needs_approval(text, text) from public, anon, authenticated;
+revoke execute on function _age(text), _rand(int), _sess(text), _writer(text), _admin(text), _unlink(text), _needs_approval(text, text) from public, anon, authenticated;
 grant execute on function login(text, text), pair_create(), pair_claim(text, text, text), pair_poll(text),
   sessions_list(text), session_logout(text, text), get_all(text), get_messages(text, bigint),
   save_people(text, jsonb), delete_person(text, text), approve(text, text), reject(text, text),
   set_photo(text, text, text), add_memory(text, text, text), add_message(text, text, text),
   delete_item(text, text, bigint), edit_message(text, bigint, text), react(text, text, bigint, text), tokens_ensure(text, text[]),
   token_renew(text, text), set_role(text, text, text), admin_overview(text), set_settings(text, boolean, boolean),
-  set_access(text, text[], text, text), approve_many(text, text[]), pending_count() to anon, authenticated;
+  set_access(text, text[], text, text), approve_many(text, text[]), pending_count(),
+  manage_child(text, text, boolean), act_as_child(text, text) to anon, authenticated;

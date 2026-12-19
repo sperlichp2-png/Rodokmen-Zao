@@ -95,6 +95,7 @@ create table if not exists docs (
   author_id text,
   at timestamptz not null default now()
 );
+alter table docs add column if not exists text text not null default '';  -- věrný přepis
 alter table docs enable row level security;
 revoke all on docs from anon, authenticated;
 
@@ -233,7 +234,7 @@ begin
     'messages', (select coalesce(json_agg(json_build_object('id', id, 'who', author_id, 'text', text, 'img', img is not null,
                    't', floor(extract(epoch from at) * 1000), 'r', reactions, 'e', edited_at is not null) order by id), '[]')
                  from (select * from messages order by id desc limit 300) m),
-    'docs', (select coalesce(json_agg(json_build_object('id', id, 'p', people, 'title', title, 'who', author_id,
+    'docs', (select coalesce(json_agg(json_build_object('id', id, 'p', people, 'title', title, 'text', text, 'who', author_id,
                't', floor(extract(epoch from at) * 1000)) order by id), '[]') from docs)
   );
 end $$;
@@ -607,13 +608,14 @@ begin
   return (select img from docs where id = p_id);
 end $$;
 
-create or replace function edit_doc(p_sid text, p_id bigint, p_title text, p_people text[]) returns void
+drop function if exists edit_doc(text, bigint, text, text[]);
+create or replace function edit_doc(p_sid text, p_id bigint, p_title text, p_people text[], p_text text default null) returns void
 language plpgsql security definer set search_path = public as $$
 declare s record;
 begin
   select * into s from _writer(p_sid);
   if coalesce(array_length(p_people, 1), 0) = 0 then raise exception 'neznama_osoba'; end if;
-  update docs set title = left(coalesce(p_title, ''), 300), people = p_people
+  update docs set title = left(coalesce(p_title, ''), 300), people = p_people, text = coalesce(left(p_text, 20000), text)
     where id = p_id and (author_id = s.pid or s.prole = 'admin');
 end $$;
 
@@ -627,4 +629,4 @@ grant execute on function login(text, text), pair_create(), pair_claim(text, tex
   token_renew(text, text), set_role(text, text, text), admin_overview(text), set_settings(text, boolean, boolean),
   set_access(text, text[], text, text), approve_many(text, text[]), pending_count(),
   manage_child(text, text, boolean), act_as_child(text, text),
-  add_doc(text, text[], text, text), get_doc_img(text, bigint), edit_doc(text, bigint, text, text[]) to anon, authenticated;
+  add_doc(text, text[], text, text), get_doc_img(text, bigint), edit_doc(text, bigint, text, text[], text) to anon, authenticated;

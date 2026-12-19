@@ -402,8 +402,8 @@ html[data-view=mobile] body.t-tree #mview{display:block}
 </div></div>
 <div class="loading" id="loading">Načítám rodokmen…</div>
 <div id="dlgbg"><form id="dlg" autocomplete="off"></form></div>
-<div id="viewer"><div class="vbar"><b id="vtitle"></b><button type="button" id="vout" title="Oddálit">−</button><button type="button" id="vin" title="Přiblížit">+</button><button type="button" id="vfit" title="Celý list">⤢</button><button type="button" id="vclose" title="Zavřít">✕</button></div>
-<div class="vstage" id="vstage"><img id="vimg" alt=""></div><div class="vfoot" id="vfoot"></div></div>
+<div id="viewer"><div class="vbar"><b id="vtitle"></b><button type="button" id="vtxt" title="Přepis">📝 Přepis</button><button type="button" id="vout" title="Oddálit">−</button><button type="button" id="vin" title="Přiblížit">+</button><button type="button" id="vfit" title="Celý list">⤢</button><button type="button" id="vclose" title="Zavřít">✕</button></div>
+<div class="vstage" id="vstage"><img id="vimg" alt=""><div id="vtext" style="display:none;position:absolute;right:0;top:0;bottom:0;width:min(440px,100%);background:#FAF7F2;color:#222;overflow:auto;padding:16px 18px;font-size:14.5px;line-height:1.55;white-space:pre-wrap;box-shadow:-8px 0 24px rgba(0,0,0,.4);touch-action:pan-y;cursor:auto"></div></div><div class="vfoot" id="vfoot"></div></div>
 <div id="toast"></div>
 <input type="file" id="file" accept="image/*" hidden>
 <script src="config.js"></script>
@@ -1070,6 +1070,8 @@ async function openViewer(id){
   document.getElementById('vfoot').innerHTML=`<span>Patří k:</span>${(d.p||[]).filter(ex).map(k=>`<button type="button" class="pc" data-vgo="${k}">${esc(P()[k].n)}</button>`).join('')}
     <span style="flex:1"></span>${d.who&&ex(d.who)?`<span>přidal/a ${esc(short(d.who))}</span>`:''}
     ${mine?`<button type="button" class="pc" id="vedit">upravit</button><button type="button" class="pc" id="vdel" style="color:#F3A9A9">smazat</button>`:''}`;
+  const vt=document.getElementById('vtext'); vt.textContent=d.text||''; vt.style.display='none';
+  document.getElementById('vtxt').style.display=d.text?'':'none';
   vimg.removeAttribute('src'); viewer.style.display='flex';
   vimg.onload=vFit; const src=await docImg(id); if (src) vimg.src=src; else toast('Dokument se nepodařilo načíst.');
 }
@@ -1078,6 +1080,9 @@ document.getElementById('vclose').onclick=closeViewer;
 document.getElementById('vin').onclick=()=>vZoom(1.4);
 document.getElementById('vout').onclick=()=>vZoom(1/1.4);
 document.getElementById('vfit').onclick=vFit;
+document.getElementById('vtxt').onclick=()=>{ const vt=document.getElementById('vtext'); vt.style.display=vt.style.display==='none'?'block':'none'; };
+document.getElementById('vtext').addEventListener('pointerdown',e=>e.stopPropagation());
+document.getElementById('vtext').addEventListener('wheel',e=>e.stopPropagation(),{passive:true});
 document.addEventListener('keydown',e=>{ if (e.key==='Escape' && viewer.style.display==='flex') closeViewer(); });
 vstage.addEventListener('wheel',e=>{ e.preventDefault(); const r=vstage.getBoundingClientRect(); vZoom(e.deltaY<0?1.15:1/1.15, e.clientX-r.left, e.clientY-r.top); },{passive:false});
 vstage.addEventListener('pointerdown',e=>{ vstage.setPointerCapture(e.pointerId); V.pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); if (V.pts.size===2){ const [a,b]=[...V.pts.values()]; V.pinch={d:Math.hypot(a.x-b.x,a.y-b.y)}; } });
@@ -1103,6 +1108,7 @@ function openDocAdd(k, doc){
     <div><h4 class="serif">${doc?'Upravit dokument':'Přidat dokument'}</h4><div class="sub">Sken z matriky, stará listina, dopis…</div></div>
     ${doc?'':`<label class="fld">Obrázek<input type="file" id="dfile" accept="image/*" required></label>`}
     <label class="fld">Název<input id="dtitle" value="${esc(doc?doc.title:'')}" placeholder="např. Svatba 1899 – zápis z matriky"></label>
+    <label class="fld">Přepis (nepovinné)<textarea id="dtext" style="min-height:90px" placeholder="Co je v dokumentu napsáno…">${esc(doc?doc.text||'':'')}</textarea></label>
     <div class="fld">Patří k těmto osobám<div style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto;margin-top:6px">
       ${ch.map(x=>`<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" data-dp="${x}" ${pre.includes(x)?'checked':''}>${esc(P()[x].n)}${yr(P()[x].b)?` <small>(${yr(P()[x].b)})</small>`:''}</label>`).join('')}
     </div></div>
@@ -1113,12 +1119,14 @@ function openDocAdd(k, doc){
     const people=[...dlg.querySelectorAll('[data-dp]:checked')].map(x=>x.dataset.dp); if (!people.length){ toast('Vyberte aspoň jednu osobu.'); return; }
     const title=dlg.querySelector('#dtitle').value.trim(); const btn=dlg.querySelector('#dsave'); btn.disabled=true; btn.textContent='Ukládám…';
     try {
-      if (doc){ await rpc('edit_doc',{p_sid:SID,p_id:doc.id,p_title:title,p_people:people}); }
+      const text=dlg.querySelector('#dtext').value.trim();
+      if (doc){ await rpc('edit_doc',{p_sid:SID,p_id:doc.id,p_title:title,p_people:people,p_text:text}); }
       else {
         const f=dlg.querySelector('#dfile').files[0]; if (!f){ btn.disabled=false; btn.textContent='Uložit'; return; }
         const data=await new Promise(res=>{ const img=new Image(), url=URL.createObjectURL(f); img.onload=()=>{ const r=Math.min(1,2600/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*r); c.height=Math.round(img.height*r); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg',0.86)); }; img.onerror=()=>res(null); img.src=url; });
         if (!data) throw new Error(ERR.spatny_obrazek);
         const id=await rpc('add_doc',{p_sid:SID,p_people:people,p_title:title,p_img:data}); idbPut('d'+id, data);
+        if (text) await rpc('edit_doc',{p_sid:SID,p_id:id,p_title:title,p_people:people,p_text:text});
       }
       closeDlg(); await reload(); renderPanel(); toast(doc?'Uloženo.':'Dokument je přidaný.');
     } catch(er){ btn.disabled=false; btn.textContent='Uložit'; toast(er.message); }

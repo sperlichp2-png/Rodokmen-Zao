@@ -466,6 +466,12 @@ begin
     updated_at = now() where id = any(p_ids);
 end $$;
 
+-- Jen počet čekajících změn (bez jmen) – volá ho denní kontrola na GitHubu; zároveň drží databázi vzhůru
+create or replace function pending_count() returns integer
+language sql security definer set search_path = public as $$
+  select count(*)::int from people where coalesce((data->>'pending')::boolean, false) or coalesce((data->>'edited')::boolean, false)
+$$;
+
 -- Funkce volatelné z webu
 revoke execute on function _rand(int), _sess(text), _writer(text), _admin(text), _unlink(text), _needs_approval(text, text) from public, anon, authenticated;
 grant execute on function login(text, text), pair_create(), pair_claim(text, text, text), pair_poll(text),
@@ -474,4 +480,4 @@ grant execute on function login(text, text), pair_create(), pair_claim(text, tex
   set_photo(text, text, text), add_memory(text, text, text), add_message(text, text, text),
   delete_item(text, text, bigint), edit_message(text, bigint, text), react(text, text, bigint, text), tokens_ensure(text, text[]),
   token_renew(text, text), set_role(text, text, text), admin_overview(text), set_settings(text, boolean, boolean),
-  set_access(text, text[], text, text), approve_many(text, text[]) to anon, authenticated;
+  set_access(text, text[], text, text), approve_many(text, text[]), pending_count() to anon, authenticated;

@@ -1,0 +1,39 @@
+name: Denní kontrola
+
+# Každý den v 19:00 (zimní čas) probudí databázi Supabase, aby ji neuspala,
+# a když něco čeká na schválení, pošle správci upozornění do aplikace ntfy.
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  kontrola:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Databáze a čekající změny
+        env:
+          URL: https://twjrfgiyswsolchqrqrq.supabase.co
+          KEY: sb_publishable_6lxQQE9aVGauJb9sjgpf1Q_1fQSyrF7
+          TOPIC: nase-rodina-1dd086630bbd
+        run: |
+          N=$(curl -s --retry 3 --retry-delay 20 -X POST "$URL/rest/v1/rpc/pending_count" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
+          echo "Čeká na schválení: $N"
+          if [ "$N" -gt 0 ] 2>/dev/null; then
+            curl -s -H "Title: Naše rodina" -H "Tags: deciduous_tree" \
+              -H "Click: https://sperlichp2-png.github.io/Rodokmen-Zao/" \
+              -d "Ke schválení čeká $N změn. Klepnutím otevřete aplikaci." "https://ntfy.sh/$TOPIC"
+          fi
+
+      - name: Udržet automatickou kontrolu zapnutou
+        # GitHub vypíná plánované úlohy v repozitářích bez změn delších než 60 dní.
+        uses: actions/checkout@v4
+      - run: |
+          LAST=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - LAST )) -gt $(( 45*24*3600 )) ]; then
+            git config user.name "denni-kontrola"; git config user.email "actions@users.noreply.github.com"
+            git commit --allow-empty -m "Udržovací záznam (denní kontrola)" && git push
+          fi

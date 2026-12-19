@@ -1222,7 +1222,9 @@ async function boot(){
   document.getElementById('login').classList.remove('show'); clearInterval(pairTimer);
   document.getElementById('loading').style.display='flex';
   try { await reload(); }
-  catch(e){ if (e.code==='neprihlasen'){ setSid(null); showLogin(ERR.neprihlasen); } else { document.getElementById('loading').textContent='Nepodařilo se načíst rodokmen: '+e.message; } return; }
+  catch(e){ if (e.code==='neprihlasen'){ setSid(null); showLogin(ERR.neprihlasen); }
+    else { const L=document.getElementById('loading'); L.innerHTML='<div style="text-align:center;max-width:420px;padding:20px;line-height:1.5"><div style="font-size:34px">😴</div><b>Rodokmen se právě probouzí nebo není dostupný.</b><br>Zkuste to prosím za minutu znovu. Kdyby to nešlo ani potom, dejte vědět Pavlovi.<br><button class="btn pri" style="margin-top:14px" onclick="location.reload()">Zkusit znovu</button></div>'; }
+    return; }
   document.getElementById('loading').style.display='none';
   if (!S.root.every(ex)) S.root=DEFAULT_ROOT.slice();
   if (S.sel && !ex(S.sel)) S.sel=null;
@@ -1236,6 +1238,7 @@ async function boot(){
       if (rs.length && r.width>820){ const cy=(rs[0].y+rs[rs.length-1].y)/2+CH/2; T={s:0.7, x:r.width*0.5-(rs[0].x+CW/2)*0.7, y:r.height/2-cy*0.7}; apply(false); } else fit(false);
     }
     if (pendingPair) confirmPair(pendingPair);
+    if (isAdmin()){ const n=pendingIds().length; if (n) toast(`Ke schválení čeká ${n} ${n===1?'změna':n<5?'změny':'změn'}.`, 'Zobrazit', ()=>{ S.asub='pend'; tab('admin'); }); }
   }
 }
 let pendingPair=null;

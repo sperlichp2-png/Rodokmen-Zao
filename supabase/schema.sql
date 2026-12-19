@@ -86,6 +86,18 @@ alter table sessions enable row level security;
 alter table pairings enable row level security;
 revoke all on people, photos, memories, messages, access_tokens, sessions, pairings from anon, authenticated;
 
+-- dokumenty: skeny z matrik, staré fotky listin apod. (jeden obrázek může patřit k více osobám)
+create table if not exists docs (
+  id bigserial primary key,
+  people text[] not null default '{}',
+  title text not null default '',
+  img text not null,
+  author_id text,
+  at timestamptz not null default now()
+);
+alter table docs enable row level security;
+revoke all on docs from anon, authenticated;
+
 -- ---------- pomocné ----------
 create or replace function _rand(n int) returns text language sql volatile as $$
   select string_agg(substr('abcdefghjkmnpqrstuvwxyz23456789', 1 + (get_byte(uuid_send(gen_random_uuid()), 3) % 31), 1), '')
@@ -220,7 +232,9 @@ begin
                    't', floor(extract(epoch from at) * 1000), 'r', reactions) order by id), '[]') from memories),
     'messages', (select coalesce(json_agg(json_build_object('id', id, 'who', author_id, 'text', text, 'img', img is not null,
                    't', floor(extract(epoch from at) * 1000), 'r', reactions, 'e', edited_at is not null) order by id), '[]')
-                 from (select * from messages order by id desc limit 300) m)
+                 from (select * from messages order by id desc limit 300) m),
+    'docs', (select coalesce(json_agg(json_build_object('id', id, 'p', people, 'title', title, 'who', author_id,
+               't', floor(extract(epoch from at) * 1000)) order by id), '[]') from docs)
   );
 end $$;
 
@@ -406,7 +420,8 @@ declare s record;
 begin
   select * into s from _writer(p_sid);
   if p_kind = 'message' then delete from messages where id = p_id and (author_id = s.pid or s.prole = 'admin');
-  elsif p_kind = 'memory' then delete from memories where id = p_id and (author_id = s.pid or s.prole = 'admin'); end if;
+  elsif p_kind = 'memory' then delete from memories where id = p_id and (author_id = s.pid or s.prole = 'admin');
+  elsif p_kind = 'doc' then delete from docs where id = p_id and (author_id = s.pid or s.prole = 'admin'); end if;
 end $$;
 
 create or replace function react(p_sid text, p_kind text, p_id bigint, p_emoji text) returns json
@@ -571,6 +586,37 @@ end $$;
 update people set data = data #- '{orig,f}' #- '{orig,m}' #- '{orig,sp}' #- '{orig,sib}' where data ? 'orig';
 update people set data = data - 'orig' - 'edited' where data->'orig' = '{}'::jsonb;
 
+-- ---------- dokumenty ----------
+create or replace function add_doc(p_sid text, p_people text[], p_title text, p_img text) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare s record; i bigint;
+begin
+  select * into s from _writer(p_sid);
+  if p_img is null or p_img not like 'data:image/%' or length(p_img) > 6000000 then raise exception 'spatny_obrazek'; end if;
+  if coalesce(array_length(p_people, 1), 0) = 0 or exists(select 1 from unnest(p_people) x where not exists(select 1 from people where id = x)) then
+    raise exception 'neznama_osoba'; end if;
+  insert into docs(people, title, img, author_id) values (p_people, left(coalesce(p_title, ''), 300), p_img, s.pid) returning id into i;
+  return i;
+end $$;
+
+create or replace function get_doc_img(p_sid text, p_id bigint) returns text
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _sess(p_sid);
+  return (select img from docs where id = p_id);
+end $$;
+
+create or replace function edit_doc(p_sid text, p_id bigint, p_title text, p_people text[]) returns void
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from _writer(p_sid);
+  if coalesce(array_length(p_people, 1), 0) = 0 then raise exception 'neznama_osoba'; end if;
+  update docs set title = left(coalesce(p_title, ''), 300), people = p_people
+    where id = p_id and (author_id = s.pid or s.prole = 'admin');
+end $$;
+
 -- Funkce volatelné z webu
 revoke execute on function _age(text), _rand(int), _sess(text), _writer(text), _admin(text), _unlink(text), _needs_approval(text, text) from public, anon, authenticated;
 grant execute on function login(text, text), pair_create(), pair_claim(text, text, text), pair_poll(text),
@@ -580,4 +626,5 @@ grant execute on function login(text, text), pair_create(), pair_claim(text, tex
   delete_item(text, text, bigint), edit_message(text, bigint, text), get_photos(text, text[]), get_msg_img(text, bigint), edit_memory(text, bigint, text), react(text, text, bigint, text), tokens_ensure(text, text[]),
   token_renew(text, text), set_role(text, text, text), admin_overview(text), set_settings(text, boolean, boolean),
   set_access(text, text[], text, text), approve_many(text, text[]), pending_count(),
-  manage_child(text, text, boolean), act_as_child(text, text) to anon, authenticated;
+  manage_child(text, text, boolean), act_as_child(text, text),
+  add_doc(text, text[], text, text), get_doc_img(text, bigint), edit_doc(text, bigint, text, text[]) to anon, authenticated;

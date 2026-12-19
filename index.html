@@ -650,7 +650,7 @@ function render(){
   }
   const s = S.sel && LAY.pos[S.sel];
   if (s){
-    const pc = parentsOf(S.sel).length;
+    const pc = [P()[S.sel].f,P()[S.sel].m].filter(x=>x&&P()[x]).length;
     if (canWrite()) h += `<button class="plusbtn ${menuOpen?'open':''}" style="left:${s.x+CW-17}px;top:${s.y-13}px" aria-label="Přidat příbuzného" title="Přidat příbuzného">+</button>`;
     if (menuOpen && canWrite()) h += `<div class="amenu" style="left:${s.x+CW-17}px;top:${s.y+22}px" role="menu"><div class="mh">Přidat příbuzného</div>
       <button data-add="parent" role="menuitem" ${pc>=2?'disabled':''}>${ICON.parent}Rodiče</button>
@@ -786,7 +786,7 @@ function renderPanel(){
   const ph = phUrl(k);
   const av = ph ? `background-image:url(${ph})` : `background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`;
   const chips = ids => ids.length ? `<div class="chips">${ids.map(c=>`<button class="chip" data-go="${c}">${esc(short(c))}${yr(P()[c].b)?' <span style="color:#5E6863">'+yr(P()[c].b)+'</span>':''}</button>`).join('')}</div>` : '<span class="empty" style="padding-top:6px">—</span>';
-  const pc = parentsOf(k).length;
+  const pc = [p.f,p.m].filter(x=>x&&P()[x]).length;  // i schovaní rodiče (rod Šperlichů)
   const mem = D.memories.filter(m=>m.p===k);
   const canPhoto = canWrite() && (isAdmin() || k===D.me || !living(k) || parentsOf(k).includes(D.me));
   const isRoot = S.root.includes(k);
@@ -916,7 +916,7 @@ function openAdd(kind, k){
   if (!k) return;
   const p=P()[k];
   let sex = 'M', dis = {};
-  if (kind==='parent'){ if (ex(p.f)) { sex='F'; dis.M=true; } if (ex(p.m)) dis.F=true; }
+  if (kind==='parent'){ if (p.f && P()[p.f]) { sex='F'; dis.M=true; } if (p.m && P()[p.m]) dis.F=true; }
   if (kind==='partner') sex = isF(k) ? 'M' : 'F';
   const surOf = s => {
     if (kind==='child'){ const father = isF(k) ? partnersOf(k).find(x=>!isF(x)) : k; const base = father ? familySurname(father) : familySurname(k); return s==='F'?female(base):base; }

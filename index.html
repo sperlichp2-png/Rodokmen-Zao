@@ -924,6 +924,8 @@ function openEdit(k){
     <label class="fld">Rozená (u žen)<input id="em" value="${esc(p.maiden||'')}" placeholder="—"></label>
     <div class="row2"><label class="fld">Narození<input id="eb" value="${esc(p.b||'')}" placeholder="např. 12. 3. 1950"></label><label class="fld">Místo<input id="ebp" value="${esc(p.bp||'')}" placeholder="obec"></label></div>
     <div class="row2"><label class="fld">Úmrtí<input id="ed" value="${esc(p.d||'')}" placeholder="—"></label><label class="fld">Povolání<input id="eo" value="${esc(p.occ||'')}" placeholder="—"></label></div>
+    ${isAdmin()?`<label class="fld">Jistota údajů (barevná tečka)<select id="ec" style="height:44px;border:1px solid #DDD8CC;border-radius:10px;padding:0 10px;font-size:15px;background:#fff">
+      ${[['o','🟢 Ověřeno z matriky'],['r','🔵 Rodinná tradice (víme od rodiny)'],['n','🟡 Nejisté (je třeba ověřit)']].map(([v,l])=>`<option value="${v}" ${(p.c==='a'?'r':(p.c||'o'))===v?'selected':''}>${l}</option>`).join('')}</select></label>`:''}
     ${p.c==='o'&&!p.pending&&!isAdmin()?'<div class="note">Údaje z matrik zůstanou zachované. Vaše úprava se uloží vedle nich a Pavel rozhodne, která platí.</div>':''}
     <div class="dact"><button type="button" class="btn" id="cancel">Zrušit</button><button class="btn pri">Uložit</button></div>`;
   dlg.querySelector('#cancel').onclick = closeDlg;
@@ -931,6 +933,7 @@ function openEdit(k){
     e.preventDefault();
     const v = {n:'#en', maiden:'#em', b:'#eb', bp:'#ebp', d:'#ed', occ:'#eo'}; let ch=false;
     const vals={}; for (const f in v){ const val=dlg.querySelector(v[f]).value.trim(); if ((p[f]||'')!==val){ vals[f]=val; ch=true; } }
+    const ec=dlg.querySelector('#ec'); if (ec && ec.value!==(p.c==='a'?'r':(p.c||'o'))){ vals.c=ec.value; ch=true; }
     closeDlg(); if (!ch) return;
     commit(()=>{ const q=P()[k]; Object.assign(q, vals); if (q.d && q.alive!==false) q.alive=false; })
       .then(()=>{ render(); toast(isAdmin()||P()[k].pending?'Uloženo.':'Uloženo. Změna čeká na schválení.'); }).catch(()=>{});

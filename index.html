@@ -824,7 +824,7 @@ function renderPanel(){
       </div>
     </div>` : ''}
     ${p.story?`<div class="sec"><h3>Příběh</h3><div class="story">${esc(p.story)}</div></div>`:''}
-    ${(p.facts||[]).length?`<details><summary>Co víme z matrik (${p.facts.length})</summary><ul>${p.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></details>`:''}
+    ${(p.facts||[]).length?`<details><summary>${p.c==="o"?"Co víme z matrik":"Co o něm víme"} (${p.facts.length})</summary><ul>${p.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></details>`:''}
     <div class="sec"><h3>Vzpomínky rodiny</h3>
       <div style="display:flex;flex-direction:column;gap:10px">
       ${mem.map(m=>`<div class="mem"><div class="who">${avHtml(m.who,28)}${esc(ex(m.who)?short(m.who):'?')}<small>${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div><p data-memtext="${m.id}">${mentionHtml(m.text)}</p>

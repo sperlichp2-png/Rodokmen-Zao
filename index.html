@@ -464,12 +464,17 @@ async function commit(fn){
 
 /* ---------- vztahy ---------- */
 const yr = s => { const m = /(\d{4})/.exec(s||''); return m ? m[1] : null; };
-const ex = k => k && P()[k];
+// rod Šperlichů je schovaný, dokud ho někdo nerozbalí na profilu Pavla (tlačítko „Ukázat rod Šperlichů“)
+const SPER = 'Šperlich';
+const isSper = k => /^sp\d+$/.test(k);  // osoby z importu rodu Šperlichů
+const hid = k => !S.sper && isSper(k) && !!P()[k];
+const ex = k => k && P()[k] && !hid(k);
+const sperLink = k => k && P()[k] && (isSper(k) || [P()[k].f,P()[k].m].some(isSper));
 function parentsOf(k){ const p=P()[k]; return [p.f,p.m].filter(ex); }
-function childrenOf(k){ return Object.keys(P()).filter(c => P()[c].f===k || P()[c].m===k).sort((a,b)=>(yr(P()[a].b)||'9999').localeCompare(yr(P()[b].b)||'9999')); }
+function childrenOf(k){ return Object.keys(P()).filter(c => !hid(c) && (P()[c].f===k || P()[c].m===k)).sort((a,b)=>(yr(P()[a].b)||'9999').localeCompare(yr(P()[b].b)||'9999')); }
 function partnersOf(k){
   const s = new Set((P()[k].sp||[]).filter(ex));
-  for (const o in P()) if ((P()[o].sp||[]).includes(k)) s.add(o);
+  for (const o in P()) if (!hid(o) && (P()[o].sp||[]).includes(k)) s.add(o);
   for (const c of childrenOf(k)){ const o = P()[c].f===k ? P()[c].m : P()[c].f; if (ex(o)) s.add(o); }
   s.delete(k); return [...s];
 }
@@ -477,7 +482,7 @@ function sibGroup(k){ let g=k, seen=new Set(); while (P()[g].sib && ex(P()[g].si
 function siblingsOf(k){
   const p=P()[k], out=new Set(), g=sibGroup(k);
   for (const o in P()){
-    if (o===k) continue; const q=P()[o];
+    if (o===k || hid(o)) continue; const q=P()[o];
     if ((p.f && q.f===p.f) || (p.m && q.m===p.m) || sibGroup(o)===g) out.add(o);
   }
   return [...out].sort((a,b)=>(yr(P()[a].b)||'9999').localeCompare(yr(P()[b].b)||'9999'));
@@ -725,8 +730,15 @@ document.getElementById('zout').onclick=()=>{ const r=view.getBoundingClientRect
 document.getElementById('fit').onclick=()=>fit(true);
 
 /* ---------- výběr a střed stromu ---------- */
+function toggleSper(k){
+  S.sper = !S.sper;
+  if (S.sper){ S.sel=k; setRootAround(k,false); save(); render(); fit(); toast('Rod Šperlichů je rozbalený.', 'Skrýt', ()=>toggleSper(S.sel)); }
+  else { if (!ex(S.sel)) S.sel='ps1'; if (S.root.some(r=>!ex(r))) S.root=DEFAULT_ROOT.slice(); save(); render(); if (LAY.pos[S.sel]) centerOn(S.sel); }
+  if (isMobileView()) renderMobile();
+}
 function select(id, center){
   if (S.sel!==id) menuOpen=false;
+  if (hid(id)) S.sper=true;
   if (isMobileView()) S.mfocus=id;
   S.sel=id;
   if (!LAY.pos[id] || center==='reroot'){ setRootAround(id, false); }
@@ -820,6 +832,7 @@ function renderPanel(){
     </div>
     ${mentionsOf(k).length?`<div class="sec"><h3>Zmínky ve vzkazech a vzpomínkách</h3><div style="display:flex;flex-direction:column;gap:10px">${mentionsOf(k).map(({m,i})=>`<div class="mem"><div class="who">${avHtml(m.who,28)}${esc(short(m.who))}<small>${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div><p>${mentionHtml(m.text)}</p></div>`).join('')}</div></div>`:''}
     <div class="sec"><h3>Rodina</h3>
+      ${sperLink(k)?`<button class="btn" id="sper" style="margin:2px 0 10px">${S.sper?'🌳 Skrýt rod Šperlichů':'🌳 Ukázat rod Šperlichů ('+Object.keys(P()).filter(isSper).length+' osob)'}</button>`:''}
       <div class="rel"><span>Rodiče</span>${chips(parentsOf(k))}<span>Partner</span>${chips(partnersOf(k))}<span>Děti</span>${chips(childrenOf(k))}<span>Sourozenci</span>${chips(siblingsOf(k))}</div>
     </div>
     <div class="foot">
@@ -832,6 +845,7 @@ function renderPanel(){
 document.getElementById('pn').addEventListener('click', e=>{
   const t=e.target.closest('button'); if (!t) return;
   if (t.dataset.go){ select(t.dataset.go, true); return; }
+  if (t.id==='sper'){ toggleSper(S.sel); return; }
   if (t.dataset.add){ openAdd(t.dataset.add, S.sel); return; }
   if (t.dataset.cr){ doReact(t.dataset.cr).then(renderPanel); return; }
   if (t.id==='memadd'){ const ta=document.getElementById('memtxt'); const v=applyMentions(ta, ta.value.trim()); if (!v) return; t.disabled=true;
@@ -1350,7 +1364,7 @@ function renderWho(){
 /* ---------- moje přímá linie ---------- */
 let _ml=null, _mlKey='';
 function myLine(){
-  const key = D.me+'|'+Object.keys(P()).length+'|'+(D.guardian||'');
+  const key = D.me+'|'+Object.keys(P()).length+'|'+(D.guardian||'')+'|'+!!S.sper;
   if (_ml && _mlKey===key) return _ml;
   const set=new Set(); if (ex(D.me)) (function up(k){ if (set.has(k)) return; set.add(k); parentsOf(k).forEach(up); })(D.me);
   _ml=set; _mlKey=key; return set;
@@ -1379,7 +1393,7 @@ function renderMobile(){
   while (true){ const next=[...new Set(gen.flatMap(parentsOf))]; if (!next.length || lvl>12) break; lvl++;
     anc+=`<div class="gen"><div class="lbl">${GL[lvl]||(lvl+'. generace')}</div><div class="cards">${next.map(mcard).join('')}</div></div>`; gen=next; }
   box.innerHTML = `
-    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button></div>
+    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button>${sperLink(f)?`<button class="btn" data-msper>🌳 ${S.sper?'Skrýt':'Ukázat'} rod Šperlichů</button>`:''}</div>
     ${par.length?`<div class="msec">Rodiče</div><div class="mgrid">${par.map(mcard).join('')}</div><div class="marrow">↓</div>`:''}
     <div class="mfocus" data-mopen="${f}">${`<span class="av" style="${ph?`background-image:url(${ph})`:`background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`}">${ph?'':esc(initials(p.n))}</span>`}
       <div style="min-width:0;flex:1"><h2 class="serif" style="margin:0">${esc(p.n)}</h2><div class="meta">${esc(sub(f))}</div><div class="meta" style="color:#2D6A55;font-weight:600;margin-top:4px">Klepněte pro detail ›</div></div>
@@ -1391,7 +1405,8 @@ function renderMobile(){
   box.style.position='relative';
 }
 document.getElementById('mview').addEventListener('click', e=>{
-  const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd]'); if (!b) return;
+  const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd],[data-msper]'); if (!b) return;
+  if (b.hasAttribute('data-msper')){ S.sper=!S.sper; if (!ex(S.mfocus)) S.mfocus='ps1'; if (S.root.some(r=>!ex(r))) S.root=DEFAULT_ROOT.slice(); render(); renderMobile(); return; }
   if (b.dataset.mf){ S.mfocus=b.dataset.mf; save(); renderMobile(); document.getElementById('mview').scrollTop=0; return; }
   if (b.hasAttribute('data-mme')){ S.mfocus=D.me; save(); renderMobile(); return; }
   if (b.hasAttribute('data-mstd')){ S.view='standard'; save(); applyView(); render(); if (LAY.pos[S.mfocus||D.me]) centerOn(S.mfocus||D.me, false); return; }

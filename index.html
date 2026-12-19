@@ -753,13 +753,13 @@ function renderPanel(){
     ${(p.facts||[]).length?`<details><summary>Co víme z matrik (${p.facts.length})</summary><ul>${p.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></details>`:''}
     <div class="sec"><h3>Vzpomínky rodiny</h3>
       <div style="display:flex;flex-direction:column;gap:10px">
-      ${mem.map(m=>`<div class="mem"><div class="who">${avHtml(m.who,28)}${esc(ex(m.who)?short(m.who):'?')}<small>${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div><p>${esc(m.text)}</p>
+      ${mem.map(m=>`<div class="mem"><div class="who">${avHtml(m.who,28)}${esc(ex(m.who)?short(m.who):'?')}<small>${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div><p>${mentionHtml(m.text)}</p>
         ${reactBar(m,'memory')}</div>`).join('')}
-      ${canWrite()?`<textarea id="memtxt" placeholder="${dead?'Napište, co si o '+esc(short(k))+' pamatujete nebo co se v rodině vypráví…':'Napište vzpomínku nebo příhodu…'}"></textarea>
+      ${canWrite()?`<textarea id="memtxt" data-mention placeholder="${dead?'Napište, co si o '+esc(short(k))+' pamatujete nebo co se v rodině vypráví… (@ označí osobu)':'Napište vzpomínku nebo příhodu… (@ označí osobu)'}"></textarea>
       <div><button class="btn pri" id="memadd">Přidat vzpomínku</button></div>`:''}
       </div>
     </div>
-    ${mentionsOf(k).length?`<div class="sec"><h3>Zmínky ve vzkazech</h3><div style="display:flex;flex-direction:column;gap:10px">${mentionsOf(k).map(({m,i})=>`<div class="mem"><div class="who">${avHtml(m.who,28)}${esc(short(m.who))}<small>${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div><p>${mentionHtml(m.text)}</p></div>`).join('')}</div></div>`:''}
+    ${mentionsOf(k).length?`<div class="sec"><h3>Zmínky ve vzkazech a vzpomínkách</h3><div style="display:flex;flex-direction:column;gap:10px">${mentionsOf(k).map(({m,i})=>`<div class="mem"><div class="who">${avHtml(m.who,28)}${esc(short(m.who))}<small>${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div><p>${mentionHtml(m.text)}</p></div>`).join('')}</div></div>`:''}
     <div class="sec"><h3>Rodina</h3>
       <div class="rel"><span>Rodiče</span>${chips(parentsOf(k))}<span>Partner</span>${chips(partnersOf(k))}<span>Děti</span>${chips(childrenOf(k))}<span>Sourozenci</span>${chips(siblingsOf(k))}</div>
     </div>
@@ -775,7 +775,7 @@ document.getElementById('pn').addEventListener('click', e=>{
   if (t.dataset.go){ select(t.dataset.go, true); return; }
   if (t.dataset.add){ openAdd(t.dataset.add, S.sel); return; }
   if (t.dataset.cr){ doReact(t.dataset.cr).then(renderPanel); return; }
-  if (t.id==='memadd'){ const v=document.getElementById('memtxt').value.trim(); if (!v) return; t.disabled=true;
+  if (t.id==='memadd'){ const ta=document.getElementById('memtxt'); const v=applyMentions(ta, ta.value.trim()); if (!v) return; t.disabled=true;
     rpc('add_memory',{p_sid:SID,p_person:S.sel,p_text:v}).then(reload).then(()=>{ renderPanel(); toast('Vzpomínka je uložená.'); }).catch(e=>{ t.disabled=false; toast(e.message); }); return; }
   if (t.dataset.role){ const k=S.sel, r=t.dataset.role; rpc('set_role',{p_sid:SID,p_person:k,p_role:r}).then(()=>{ D.roles=D.roles||{}; D.roles[k]=r; renderPanel(); toast('Přístup změněn.'); }).catch(e=>toast(e.message)); return; }
   if (t.id==='kidon'){ rpc('manage_child',{p_sid:SID,p_child:S.sel,p_on:true}).then(reload).then(()=>{ render(); toast('Profil dítěte teď spravujete. Přepnete se tlačítkem v kartě nebo v menu pod svým jménem.'); }).catch(e=>toast(e.message)); return; }
@@ -1034,7 +1034,37 @@ async function pollChat(){
   if (nw && nw.length){ D.messages.push(...nw); if (S.tab==='chat') renderChat(); else { const c=document.getElementById('chatcnt'); c.hidden=false; c.textContent=(+c.textContent||0)+nw.length; } }
 }
 setInterval(()=>{ if (!document.hidden) pollChat(); }, 20000);
-function mentionsOf(k){ return (D.messages||[]).map((m,i)=>({m,i})).filter(({m})=>m.text.includes(`](${k})`)); }
+function mentionsOf(k){
+  const a=(D.messages||[]).map((m,i)=>({m,i})).filter(({m})=>(m.text||'').includes(`](${k})`));
+  const b=(D.memories||[]).filter(m=>m.p!==k && (m.text||'').includes(`](${k})`)).map(m=>({m:{...m, text:m.text+(ex(m.p)?`\n— vzpomínka u @[${short(m.p)}](${m.p})`:'')}, i:-1}));
+  return [...a, ...b].sort((x,y)=>x.m.t-y.m.t);
+}
+/* @ označování v libovolném poli s data-mention (vzpomínky) */
+const mpop=document.createElement('div'); mpop.id='mentpop2'; mpop.setAttribute('role','listbox');
+mpop.style.cssText='position:fixed;z-index:70;width:300px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(30,36,34,.16);overflow:hidden;display:none';
+document.body.appendChild(mpop);
+const MENT=new WeakMap(); let mTa=null, mH=[], mI=0;
+function mQuery(ta){ const v=ta.value.slice(0, ta.selectionStart); const m=/(?:^|\s)@([\p{L}\- ]{0,30})$/u.exec(v); return m ? m[1] : null; }
+function applyMentions(ta, t){ const map=MENT.get(ta)||{}; for (const n of Object.keys(map).sort((a,b)=>b.length-a.length)) t=t.split(n).join(`@[${n.slice(1)}](${map[n]})`); MENT.delete(ta); return t; }
+function mPut(k){ const ta=mTa; if (!ta) return; const pos=ta.selectionStart, before=ta.value.slice(0,pos), after=ta.value.slice(pos); const at=before.lastIndexOf('@'); const name=short(k);
+  ta.value=before.slice(0,at)+'@'+name+' '+after; const map=MENT.get(ta)||{}; map['@'+name]=k; MENT.set(ta,map); const c=at+name.length+2; ta.setSelectionRange(c,c); mpop.style.display='none'; ta.focus(); }
+document.addEventListener('input', e=>{
+  const ta=e.target; if (!(ta.matches && ta.matches('textarea[data-mention]'))) return;
+  const q=mQuery(ta); if (q===null){ mpop.style.display='none'; return; }
+  const nq=norm(q.trim()); mH=Object.keys(P()).filter(k=>norm(P()[k].n+' '+(P()[k].maiden||'')).includes(nq)).sort((a,b)=>(living(b)-living(a))).slice(0,6); mI=0; mTa=ta;
+  if (!mH.length){ mpop.style.display='none'; return; }
+  mpop.innerHTML=mH.map((k,i)=>`<button type="button" data-k="${k}" style="display:flex;width:100%;gap:10px;align-items:center;border:none;background:${i?'none':'var(--gl)'};padding:8px 12px;cursor:pointer;text-align:left;font-size:14px">${avHtml(k,28)}<span>${esc(P()[k].n)}<small style="display:block;color:#5E6863;font-size:12px">${esc(sub(k))}</small></span></button>`).join('');
+  const r=ta.getBoundingClientRect(); mpop.style.left=Math.max(8,Math.min(r.left, innerWidth-310))+'px';
+  mpop.style.display='block'; const h=mpop.offsetHeight; mpop.style.top=(r.top-h-6>8 ? r.top-h-6 : r.bottom+6)+'px';
+});
+mpop.addEventListener('mousedown', e=>{ const b=e.target.closest('button'); if (b){ e.preventDefault(); mPut(b.dataset.k); } });
+document.addEventListener('keydown', e=>{
+  if (mpop.style.display!=='block' || e.target!==mTa) return;
+  if (e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); mI=(mI+(e.key==='ArrowDown'?1:-1)+mH.length)%mH.length; mpop.querySelectorAll('button').forEach((b,i)=>b.style.background=i===mI?'var(--gl)':'none'); }
+  else if (e.key==='Enter'||e.key==='Tab'){ e.preventDefault(); mPut(mH[mI]); }
+  else if (e.key==='Escape'){ mpop.style.display='none'; }
+}, true);
+document.addEventListener('scroll', ()=>{ mpop.style.display='none'; }, true);
 
 /* ---------- QR kódy ---------- */
 const TOK = {};

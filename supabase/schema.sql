@@ -60,6 +60,12 @@ alter table access_tokens drop constraint if exists access_tokens_role_check;
 alter table access_tokens add constraint access_tokens_role_check check (role in ('reader','member','admin'));
 
 alter table messages add column if not exists edited_at timestamptz;
+-- auto: null = podle celkového nastavení, true = bez schvalování, false = vždy schvalovat
+alter table access_tokens add column if not exists auto boolean;
+create table if not exists settings (key text primary key, value jsonb not null);
+insert into settings(key, value) values ('approve_new', 'true'), ('approve_edits', 'true') on conflict (key) do nothing;
+alter table settings enable row level security;
+revoke all on settings from anon, authenticated;
 
 alter table people enable row level security;
 alter table photos enable row level security;
@@ -98,6 +104,16 @@ language plpgsql security definer set search_path = public as $$
 begin
   select s.pid, s.prole into pid, prole from _sess(p_sid) s;
   if prole = 'reader' then raise exception 'jen_cteni'; end if;
+end $$;
+
+create or replace function _needs_approval(p_pid text, p_kind text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare t access_tokens;
+begin
+  select * into t from access_tokens where person_id = p_pid and not revoked limit 1;
+  if t.role = 'admin' then return false; end if;
+  if t.auto is not null then return not t.auto; end if;
+  return coalesce((select (value)::text::boolean from settings where key = case when p_kind = 'new' then 'approve_new' else 'approve_edits' end), true);
 end $$;
 
 create or replace function _unlink(p_id text) returns void
@@ -217,10 +233,15 @@ begin
     if k !~ '^[a-z0-9_]{1,40}$' or jsonb_typeof(v) <> 'object' then raise exception 'spatna_data'; end if;
     select data into old from people where id = k;
     if not found then
-      if s.prole = 'admin' then v := v - 'pending' - 'edited' - 'orig';
-      else v := (v - 'edited' - 'orig') || jsonb_build_object('pending', true); end if;
+      if not _needs_approval(s.pid, 'new') then v := (v - 'pending' - 'edited' - 'orig') || case when v->>'c' = 'a' then '{"c":"r"}'::jsonb else '{}'::jsonb end;
+      else v := (v - 'edited' - 'orig') || jsonb_build_object('pending', true, 'c', 'a'); end if;
       insert into people(id, data, created_by) values (k, v || jsonb_build_object('by', s.pid), s.pid);
     elsif s.prole = 'admin' then
+      update people set data = v, updated_at = now() where id = k;
+    elsif not _needs_approval(s.pid, 'edit') and not coalesce((old->>'pending')::boolean, false) then
+      v := (v - 'orig' - 'edited' - 'pending');
+      if old ? 'orig' then v := v || jsonb_build_object('orig', old->'orig', 'edited', old->'edited'); end if;
+      if old ? 'by' then v := v || jsonb_build_object('by', old->'by'); end if;
       update people set data = v, updated_at = now() where id = k;
     else
       v := v - 'orig' - 'edited' - 'pending';
@@ -388,11 +409,69 @@ begin
   update sessions set role = p_role where person_id = p_person and not revoked;
 end $$;
 
+create or replace function admin_overview(p_sid text) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _admin(p_sid);
+  return json_build_object(
+    'db_bytes', pg_database_size(current_database()),
+    'photo_bytes', (select coalesce(sum(length(data)), 0) from photos),
+    'photo_count', (select count(*) from photos),
+    'chat_img_bytes', (select coalesce(sum(length(img)), 0) from messages),
+    'chat_img_count', (select count(*) from messages where img is not null),
+    'approve_new', (select (value)::text::boolean from settings where key = 'approve_new'),
+    'approve_edits', (select (value)::text::boolean from settings where key = 'approve_edits'),
+    'members', (select coalesce(json_object_agg(t.person_id, json_build_object('role', t.role, 'auto', t.auto,
+        'seen', (select max(last_seen) from sessions x where x.person_id = t.person_id and not x.revoked),
+        'devices', (select count(*) from sessions x where x.person_id = t.person_id and not x.revoked))), '{}')
+      from access_tokens t where not t.revoked));
+end $$;
+
+create or replace function set_settings(p_sid text, p_new boolean, p_edits boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _admin(p_sid);
+  insert into settings values ('approve_new', to_jsonb(p_new)) on conflict (key) do update set value = excluded.value;
+  insert into settings values ('approve_edits', to_jsonb(p_edits)) on conflict (key) do update set value = excluded.value;
+end $$;
+
+-- hromadně: p_role null = neměnit; p_auto 'global' | 'yes' (bez schvalování) | 'no' (vždy schvalovat) | null = neměnit
+create or replace function set_access(p_sid text, p_people text[], p_role text, p_auto text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me text; i text;
+begin
+  me := _admin(p_sid);
+  if p_role is not null and p_role not in ('reader','member','admin') then raise exception 'spatna_role'; end if;
+  foreach i in array p_people loop
+    if not exists(select 1 from people where id = i) then continue; end if;
+    if i = me and p_role is not null and p_role <> 'admin' then continue; end if;
+    if not exists(select 1 from access_tokens where person_id = i and not revoked) then
+      insert into access_tokens(token, person_id, role) values (_rand(20), i, coalesce(p_role, 'member'));
+    elsif p_role is not null then
+      update access_tokens set role = p_role where person_id = i and not revoked;
+      update sessions set role = p_role where person_id = i and not revoked;
+    end if;
+    if p_auto is not null then
+      update access_tokens set auto = case p_auto when 'yes' then true when 'no' then false else null end
+        where person_id = i and not revoked;
+    end if;
+  end loop;
+end $$;
+
+create or replace function approve_many(p_sid text, p_ids text[]) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _admin(p_sid);
+  update people set data = (case when data->>'c' = 'a' then data || '{"c":"r"}' else data end) - 'pending' - 'edited' - 'orig',
+    updated_at = now() where id = any(p_ids);
+end $$;
+
 -- Funkce volatelné z webu
-revoke execute on function _rand(int), _sess(text), _writer(text), _admin(text), _unlink(text) from public, anon, authenticated;
+revoke execute on function _rand(int), _sess(text), _writer(text), _admin(text), _unlink(text), _needs_approval(text, text) from public, anon, authenticated;
 grant execute on function login(text, text), pair_create(), pair_claim(text, text, text), pair_poll(text),
   sessions_list(text), session_logout(text, text), get_all(text), get_messages(text, bigint),
   save_people(text, jsonb), delete_person(text, text), approve(text, text), reject(text, text),
   set_photo(text, text, text), add_memory(text, text, text), add_message(text, text, text),
   delete_item(text, text, bigint), edit_message(text, bigint, text), react(text, text, bigint, text), tokens_ensure(text, text[]),
-  token_renew(text, text), set_role(text, text, text) to anon, authenticated;
+  token_renew(text, text), set_role(text, text, text), admin_overview(text), set_settings(text, boolean, boolean),
+  set_access(text, text[], text, text), approve_many(text, text[]) to anon, authenticated;

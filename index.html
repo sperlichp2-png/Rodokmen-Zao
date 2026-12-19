@@ -129,8 +129,34 @@ textarea:focus,input:focus{border-color:var(--g)}
 .tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .tabs .cnt{background:var(--o);color:#fff;border-radius:9px;font-size:11px;padding:1px 6px}
 .pane{position:absolute;top:60px;left:0;right:0;bottom:0;display:none;overflow:auto;background:var(--bg)}
-body.t-chat #chatv, body.t-qr #qrv{display:block}
-body.t-chat #app, body.t-qr #app, body:not(.t-tree) .search, body:not(.t-tree) .rootchip{display:none}
+body.t-chat #chatv, body.t-admin #adminv{display:block}
+#qrv{display:none} body.asub-qr #qrv{display:block} body.asub-qr #adpane{display:none}
+.adminnav{display:flex;gap:6px;flex-wrap:wrap;padding:16px 24px 0;max-width:1200px;margin:0 auto}
+.adminnav button{border:1px solid #DDD8CC;background:#fff;border-radius:20px;padding:8px 14px;font-size:13.5px;font-weight:600;cursor:pointer;color:var(--mut2);display:flex;gap:6px;align-items:center}
+.adminnav button.on{background:var(--g);border-color:var(--g);color:#fff}
+.adminnav .cnt{background:var(--o);color:#fff;border-radius:9px;font-size:11px;padding:1px 6px}
+#adpane{max-width:1200px;margin:0 auto;padding:16px 24px 40px}
+.adcard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:14px}
+.adcard h3{margin:0 0 4px;font-size:18px}
+.bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:12px;font-size:13.5px;position:sticky;top:0;z-index:2}
+.bulk select,.mt select{height:34px;border:1px solid #DDD8CC;border-radius:9px;padding:0 8px;background:#fff;font-size:13px}
+.pitem{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.pitem input[type=checkbox],.mt input[type=checkbox]{width:18px;height:18px;accent-color:var(--g);margin-top:3px}
+.pitem .body{flex:1;min-width:0;font-size:13.5px}
+.pitem .body b{font-size:14.5px}
+.pitem ul{margin:4px 0 0;padding-left:18px;color:var(--mut2)}
+.pitem .acts{display:flex;gap:6px;flex-wrap:wrap}
+.mt{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:13.5px}
+.mt th{text-align:left;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);font-weight:600;background:#F7F5F0;padding:10px}
+.mt td{padding:8px 10px;border-top:1px solid #EEEAE2;vertical-align:middle}
+.mt small{color:var(--mut)}
+.swrow{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #EEEAE2;font-size:14px}
+.swrow:first-of-type{border-top:none}
+.swrow input{width:20px;height:20px;accent-color:var(--g);margin-top:2px}
+.meter{height:12px;border-radius:6px;background:#EEEAE2;overflow:hidden;margin:8px 0 4px}
+.meter i{display:block;height:100%;background:var(--g)}
+@media (max-width:820px){ .mt .hide-m{display:none} #adpane,.adminnav{padding-left:12px;padding-right:12px} }
+body.t-chat #app, body.t-admin #app, body:not(.t-tree) .search, body:not(.t-tree) .rootchip{display:none}
 .chatwrap{max-width:760px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:0 16px}
 .chathead{padding:22px 4px 10px}
 .chathead h2{font-size:24px}
@@ -179,8 +205,8 @@ body.t-chat #app, body.t-qr #app, body:not(.t-tree) .search, body:not(.t-tree) .
 @media print{
   @page{size:A4;margin:0}
   html,body{overflow:visible;height:auto;background:#fff}
-  header,#app,#chatv,.qrside,#toast,#dlgbg{display:none!important}
-  #qrv{position:static;display:block!important;overflow:visible}
+  header,#app,#chatv,.qrside,#toast,#dlgbg,.adminnav,#adpane{display:none!important}
+  #adminv,#qrv{position:static;display:block!important;overflow:visible}
   .qrwrap{padding:0;display:block}
   .sheet{gap:0;display:block}
   .a4{box-shadow:none;break-after:page;margin:0}
@@ -235,7 +261,7 @@ body.t-chat #app, body.t-qr #app, body:not(.t-tree) .search, body:not(.t-tree) .
   <nav class="tabs" aria-label="Části aplikace">
     <button data-tab="tree" class="on">Strom</button>
     <button data-tab="chat">Vzkazy <span class="cnt" id="chatcnt" hidden></span></button>
-    <button data-tab="qr" id="qrtab" hidden>QR kódy</button>
+    <button data-tab="admin" id="qrtab" hidden>Správa <span class="cnt" id="admcnt" hidden></span></button>
   </nav>
   <div class="search">
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="#5E6863" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="#5E6863" stroke-width="1.6"/></svg>
@@ -291,7 +317,10 @@ body.t-chat #app, body.t-qr #app, body:not(.t-tree) .search, body:not(.t-tree) .
     </form>
   </div>
 </section>
-<section id="qrv" class="pane" aria-label="QR kódy">
+<section id="adminv" class="pane" aria-label="Správa">
+  <nav class="adminnav" id="adminnav"></nav>
+  <div id="adpane"></div>
+<div id="qrv">
   <div class="qrwrap">
     <div class="qrside">
       <h2 class="serif" style="margin:0">QR kódy pro rodinu</h2>
@@ -299,11 +328,12 @@ body.t-chat #app, body.t-qr #app, body:not(.t-tree) .search, body:not(.t-tree) .
       <div style="display:flex;gap:8px"><button class="btn" id="qall">Vybrat všechny</button><button class="btn" id="qnone">Zrušit výběr</button></div>
       <div class="qrlist" id="qlist"></div>
       <button class="btn pri" id="qprint" style="height:46px;font-size:15px;justify-content:center">Vytisknout</button>
-      <div class="note">Kód je jako klíč. Kdo ho ztratí, dostane nový (u osoby ve stromu → Upravit → Nový QR kód) a starý přestane platit.</div>
+      <div class="note">Kód je jako klíč. Kdo ho ztratí, dostane nový (klepněte na něj ve stromu → Nový QR kód) a starý přestane platit.</div>
       <div id="qminor" class="meta" style="margin:0;font-size:12.5px"></div>
     </div>
     <div class="sheet" id="sheet"></div>
   </div>
+</div>
 </section>
 <input type="file" id="cfile" accept="image/*" hidden>
 <div id="login"><div class="lgbox">
@@ -690,7 +720,7 @@ function renderPanel(){
       <div class="foot"><button class="btn pri" id="approve">Schválit</button><button class="btn" id="reject">${p.pending?'Zamítnout a smazat':'Zamítnout (vrátit původní)'}</button></div></div>` : ''}
     ${isAdmin() && living(k) && k!==D.me ? `<div class="sec"><h3>Přístup do aplikace</h3>
       <div class="seg" id="roleseg">${[['reader','Jen čtení'],['member','Čtení i zápis'],['admin','Správce']].map(([r,l])=>`<button type="button" data-role="${r}" class="${((D.roles||{})[k]||'member')===r?'on':''}">${l}</button>`).join('')}</div>
-      <div class="meta" style="margin-top:6px;font-size:12.5px">${(D.roles||{})[k]?'':'Zatím nemá QR kód – vytvoří se v záložce QR kódy. '}Jen čtení: prohlíží a dává reakce. Čtení i zápis: přidává osoby, fotky, vzpomínky a vzkazy.</div></div>` : ''}
+      <div class="meta" style="margin-top:6px;font-size:12.5px">${(D.roles||{})[k]?'':'Zatím nemá QR kód – vytvoří se ve Správě → QR kódy. '}Jen čtení: prohlíží a dává reakce. Čtení i zápis: přidává osoby, fotky, vzpomínky a vzkazy.</div></div>` : ''}
     ${canWrite() ? `<div class="sec"><h3>Přidat do rodiny</h3>
       <div class="add4">
         <button data-add="parent" ${pc>=2?'disabled title="Oba rodiče už jsou ve stromu"':''}>${ICON.parent}Rodiče</button>
@@ -732,7 +762,7 @@ document.getElementById('pn').addEventListener('click', e=>{
   if (t.id==='reject'){ const pend=P()[S.sel].pending; if (!confirm(pend?'Zamítnout a smazat tuto osobu?':'Zamítnout změnu a vrátit původní údaje?')) return;
     rpc('reject',{p_sid:SID,p_id:S.sel}).then(reload).then(()=>{ if (!ex(S.sel)) S.sel=null; if (!S.root.every(ex)) S.root=DEFAULT_ROOT.slice(); render(); toast('Zamítnuto.'); }).catch(e=>toast(e.message)); return; }
   if (t.id==='renew'){ const k=S.sel; if (!confirm(`Vytvořit pro ${short(k)} nový QR kód? Starý přestane platit a ${short(k)} se bude muset přihlásit znovu.`)) return;
-    rpc('token_renew',{p_sid:SID,p_person:k}).then(t=>{ TOK[k]=t; S.qsel=S.qsel||{}; toast('Nový kód je připravený v záložce QR kódy.'); }).catch(e=>toast(e.message)); return; }
+    rpc('token_renew',{p_sid:SID,p_person:k}).then(t=>{ TOK[k]=t; S.qsel=S.qsel||{}; toast('Nový kód je připravený ve Správě → QR kódy.'); }).catch(e=>toast(e.message)); return; }
   if (t.id==='photo'){ document.getElementById('file').click(); return; }
   if (t.id==='edit'){ openEdit(S.sel); return; }
   if (t.id==='reroot'){ setRootAround(S.sel); save(); render(); centerOn(S.sel); return; }
@@ -889,8 +919,11 @@ function tab(t){
   S.tab=t; save();
   document.body.className = 't-'+t;
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
-  if (t==='qr' && !isAdmin()) t='tree';
-  if (t==='chat'){ renderChat(); rpc('get_messages',{p_sid:SID,p_after:0}).then(all=>{ if (all){ D.messages=all; if (S.tab==='chat') renderChat(true); } }).catch(()=>{}); } if (t==='qr') renderQR();
+  if (t==='qr'){ t='admin'; S.asub='qr'; }
+  if (t==='admin' && !isAdmin()){ t='tree'; }
+  S.tab=t; document.body.className='t-'+t+(t==='admin'?' asub-'+(S.asub||'pend'):'');
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
+  if (t==='chat'){ renderChat(); rpc('get_messages',{p_sid:SID,p_after:0}).then(all=>{ if (all){ D.messages=all; if (S.tab==='chat') renderChat(true); } }).catch(()=>{}); } if (t==='admin') renderAdmin();
 }
 document.querySelector('.tabs').addEventListener('click', e=>{ const b=e.target.closest('button'); if (b) tab(b.dataset.tab); });
 function goPerson(id){ tab('tree'); select(id, true); }
@@ -1056,6 +1089,93 @@ async function startPair(){
     else if (r && r.state==='gone'){ startPair(); }
   }, 2000);
 }
+/* ---------- správa ---------- */
+let ADM = null;
+const pendingIds = () => Object.keys(P()).filter(k=>P()[k].pending||P()[k].edited);
+const ROLEL = {reader:'Jen čtení', member:'Čtení i zápis', admin:'Správce'};
+const AUTOL = {global:'Podle nastavení', no:'Vždy schvalovat', yes:'Bez schvalování'};
+const autoKey = a => a===true?'yes':a===false?'no':'global';
+const fmtB = b => b>1e6 ? (b/1e6).toFixed(1).replace('.',',')+' MB' : Math.round(b/1e3)+' kB';
+function adminNav(){
+  const n=pendingIds().length, sub=S.asub||'pend';
+  document.getElementById('adminnav').innerHTML = [['pend','Ke schválení'+(n?` <span class="cnt">${n}</span>`:'')],['mem','Členové a práva'],['qr','QR kódy'],['set','Nastavení a místo']]
+    .map(([k,l])=>`<button type="button" data-asub="${k}" class="${sub===k?'on':''}">${l}</button>`).join('');
+}
+async function renderAdmin(){
+  if (!isAdmin()) return;
+  const sub=S.asub||'pend'; document.body.className='t-admin asub-'+sub; adminNav(); save();
+  if (sub==='qr'){ renderQR(); return; }
+  const pane=document.getElementById('adpane');
+  if (sub==='pend'){
+    const ids=pendingIds();
+    pane.innerHTML = !ids.length ? `<div class="adcard"><h3 class="serif">Nic nečeká na schválení 🎉</h3><div class="meta">Až někdo z rodiny přidá osobu nebo opraví údaje, objeví se to tady. Kolik věcí sem chodí, nastavíte v části <b>Nastavení a místo</b> nebo u jednotlivých lidí v části <b>Členové a práva</b>.</div></div>` :
+      `<div class="bulk"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="pall"> vybrat vše</label><span style="flex:1"></span><button class="btn pri" id="pok">Schválit vybrané</button><button class="btn" id="pno">Zamítnout vybrané</button></div>` +
+      ids.map(k=>{ const p=P()[k]; const diff=p.orig?Object.keys(p.orig).filter(f=>!['f','m','sp','sib'].includes(f)):[];
+        return `<div class="pitem"><input type="checkbox" data-pk="${k}"><div class="body"><b>${esc(p.n)}</b> · ${p.pending?'nová osoba':'změna údajů'}${p.by&&ex(p.by)?` · přidal/a ${esc(short(p.by))}`:''}
+          ${p.pending?`<div class="meta" style="margin:2px 0 0">${esc(sub_(k))}</div>`:''}${diff.length?`<ul>${diff.map(f=>`<li>${esc(FIELD[f]||f)}: <s>${esc(fmtv(p.orig[f]))}</s> → <b>${esc(fmtv(p[f]))}</b></li>`).join('')}</ul>`:''}</div>
+          <div class="acts"><button class="btn pri" data-pok="${k}">Schválit</button><button class="btn" data-pno="${k}">Zamítnout</button><button class="btn" data-pgo="${k}">Ve stromu</button></div></div>`; }).join('');
+    return;
+  }
+  pane.innerHTML='<div class="empty" style="padding:30px">Načítám…</div>';
+  try { ADM = await rpc('admin_overview',{p_sid:SID}); } catch(e){ pane.innerHTML=`<div class="adcard">${esc(e.message)}</div>`; return; }
+  if (sub==='mem'){
+    const all=adults(), M=ADM.members||{};
+    pane.innerHTML = `<div class="bulk"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="mall"> vybrat vše</label><span style="flex:1"></span>
+        Vybraným nastavit: <select id="brole"><option value="">přístup – neměnit</option>${Object.entries(ROLEL).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
+        <select id="bauto"><option value="">schvalování – neměnit</option>${Object.entries(AUTOL).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
+        <button class="btn pri" id="bapply">Použít</button></div>
+      <table class="mt"><thead><tr><th></th><th>Jméno</th><th>Přístup</th><th>Jeho změny</th><th class="hide-m">Naposledy</th></tr></thead><tbody>
+      ${all.map(k=>{ const m=M[k]; const me_=k===D.me; return `<tr><td><input type="checkbox" data-mk="${k}" ${me_?'disabled':''}></td><td><b>${esc(P()[k].n)}</b>${m?'':'<br><small>zatím bez QR kódu</small>'}</td>
+        <td>${me_?'Správce (vy)':`<select data-mrole="${k}">${Object.entries(ROLEL).map(([r,l])=>`<option value="${r}" ${(m?m.role:'member')===r?'selected':''}>${l}</option>`).join('')}</select>`}</td>
+        <td>${me_||(m&&m.role==='admin')?'<small>bez schvalování</small>':`<select data-mauto="${k}">${Object.entries(AUTOL).map(([a,l])=>`<option value="${a}" ${autoKey(m&&m.auto)===a?'selected':''}>${l}</option>`).join('')}</select>`}</td>
+        <td class="hide-m"><small>${m&&m.seen?new Date(m.seen).toLocaleDateString('cs-CZ')+(m.devices>1?` · ${m.devices} zařízení`:''):(m?'ještě nepřihlášen/a':'—')}</small></td></tr>`; }).join('')}
+      </tbody></table>
+      <div class="meta" style="margin-top:10px;font-size:12.5px">„Podle nastavení“ = řídí se volbou v části Nastavení. „Bez schvalování“ = tomuto člověku důvěřujete a jeho změny se ukážou hned. Změna přístupu u člověka bez QR kódu mu kód rovnou vytvoří.</div>`;
+    return;
+  }
+  if (sub==='set'){
+    const LIM=500e6, used=ADM.db_bytes||0, pct=Math.min(100,used/LIM*100);
+    const left=Math.max(0,LIM-used), avg=ADM.photo_count?ADM.photo_bytes/ADM.photo_count:45000, avgc=ADM.chat_img_count?ADM.chat_img_bytes/ADM.chat_img_count:200000;
+    pane.innerHTML = `<div class="adcard"><h3 class="serif">Co musím schvalovat já</h3><div class="meta" style="margin-bottom:6px">Platí pro všechny, u kterých v části Členové a práva necháte „Podle nastavení“.</div>
+        <label class="swrow"><input type="checkbox" id="snew" ${ADM.approve_new?'checked':''}><span><b>Nové osoby ve stromu</b><br><small>Když je vypnuté, nová osoba se ukáže hned a bez oranžové tečky.</small></span></label>
+        <label class="swrow"><input type="checkbox" id="sedit" ${ADM.approve_edits?'checked':''}><span><b>Opravy údajů</b> (jména, data, místa)<br><small>Když je zapnuté, původní údaj z bádání se uchová a můžete změnu jedním klikem vrátit.</small></span></label>
+        <div style="margin-top:10px"><button class="btn pri" id="ssave">Uložit</button></div>
+        <div class="note" style="margin-top:14px">Aplikace vám neposílá žádné e-maily ani upozornění do telefonu. Čekající změny poznáte jen podle čísla u záložky <b>Správa</b>. Fotky, vzpomínky, vzkazy a reakce se nikdy neschvalují – ukážou se hned.</div></div>
+      <div class="adcard"><h3 class="serif">Místo v databázi</h3>
+        <div class="meter"><i style="width:${pct.toFixed(1)}%"></i></div>
+        <div style="font-size:14px"><b>${fmtB(used)}</b> z 500 MB (${pct.toFixed(1).replace('.',',')} %)</div>
+        <ul class="meta" style="margin:8px 0 0;padding-left:18px">
+          <li>profilové fotky: ${ADM.photo_count} ks, ${fmtB(ADM.photo_bytes)}</li>
+          <li>fotky ve vzkazech: ${ADM.chat_img_count} ks, ${fmtB(ADM.chat_img_bytes)}</li>
+          <li>zbývá zhruba na <b>${Math.floor(left/avg).toLocaleString('cs-CZ')}</b> profilových fotek, nebo <b>${Math.floor(left/avgc).toLocaleString('cs-CZ')}</b> fotek ve vzkazech</li></ul>
+        <div class="meta" style="margin-top:8px;font-size:12.5px">Část místa (asi 40–60 MB) zabírá samotná databáze Supabase. Fotky se při nahrání automaticky zmenšují.</div></div>`;
+  }
+}
+const sub_ = k => sub(k);
+document.getElementById('adminv').addEventListener('click', async e=>{
+  const t=e.target.closest('button,input'); if (!t) return;
+  if (t.dataset.asub){ S.asub=t.dataset.asub; renderAdmin(); return; }
+  if (t.id==='pall'){ document.querySelectorAll('[data-pk]').forEach(c=>c.checked=t.checked); return; }
+  if (t.id==='mall'){ document.querySelectorAll('[data-mk]:not(:disabled)').forEach(c=>c.checked=t.checked); return; }
+  const done = async (fn, msg) => { t.disabled=true; try { await fn(); await reload(); render(); renderAdmin(); if (msg) toast(msg); } catch(er){ toast(er.message); t.disabled=false; } };
+  if (t.dataset.pok) return done(()=>rpc('approve',{p_sid:SID,p_id:t.dataset.pok}), 'Schváleno.');
+  if (t.dataset.pno){ if (!confirm('Zamítnout tuto změnu?')) return; return done(()=>rpc('reject',{p_sid:SID,p_id:t.dataset.pno}), 'Zamítnuto.'); }
+  if (t.dataset.pgo){ goPerson(t.dataset.pgo); return; }
+  const sel = a => [...document.querySelectorAll(`[${a}]:checked`)].map(c=>c.getAttribute(a));
+  if (t.id==='pok'){ const ids=sel('data-pk'); if (!ids.length) return toast('Nic není vybráno.'); return done(()=>rpc('approve_many',{p_sid:SID,p_ids:ids}), `Schváleno: ${ids.length}.`); }
+  if (t.id==='pno'){ const ids=sel('data-pk'); if (!ids.length) return toast('Nic není vybráno.'); if (!confirm(`Zamítnout ${ids.length} změn?`)) return;
+    return done(async()=>{ for (const id of ids) await rpc('reject',{p_sid:SID,p_id:id}); }, `Zamítnuto: ${ids.length}.`); }
+  if (t.id==='bapply'){ const ids=sel('data-mk'); const r=document.getElementById('brole').value||null, a=document.getElementById('bauto').value||null;
+    if (!ids.length) return toast('Vyberte lidi zaškrtnutím.'); if (!r && !a) return toast('Vyberte, co se má nastavit.');
+    return done(()=>rpc('set_access',{p_sid:SID,p_people:ids,p_role:r,p_auto:a}), `Nastaveno pro ${ids.length} lidí.`); }
+  if (t.id==='ssave') return done(()=>rpc('set_settings',{p_sid:SID,p_new:document.getElementById('snew').checked,p_edits:document.getElementById('sedit').checked}), 'Nastavení uloženo.');
+});
+document.getElementById('adminv').addEventListener('change', async e=>{
+  const t=e.target;
+  if (t.dataset.mrole || t.dataset.mauto){ const k=t.dataset.mrole||t.dataset.mauto;
+    try { await rpc('set_access',{p_sid:SID,p_people:[k],p_role:t.dataset.mrole?t.value:null,p_auto:t.dataset.mauto?t.value:null}); toast('Uloženo.'); if (t.dataset.mrole){ D.roles=D.roles||{}; D.roles[k]=t.value; } }
+    catch(er){ toast(er.message); renderAdmin(); } }
+});
 function setSid(v){ SID=v; try { if (v) localStorage.setItem(SIDKEY, v); else localStorage.removeItem(SIDKEY); } catch(e) {} }
 function renderWho(){
   const b=document.getElementById('whobtn'); if (!ex(D.me)) { b.innerHTML=''; return; }
@@ -1064,7 +1184,8 @@ function renderWho(){
   const pend = Object.keys(P()).filter(k=>P()[k].pending||P()[k].edited);
   const pb=document.getElementById('pendbtn'); pb.hidden = !isAdmin() || !pend.length;
   pb.textContent = `${pend.length} ke schválení`; pb.style.borderColor='#B4602D'; pb.style.color='#8A4B21';
-  pb.onclick = ()=>{ tab('tree'); const i=pend.indexOf(S.sel); select(pend[(i+1)%pend.length], true); };
+  pb.onclick = ()=>{ S.asub='pend'; tab('admin'); };
+  const ac=document.getElementById('admcnt'); ac.hidden=!pend.length; ac.textContent=pend.length;
 }
 const _render = render;
 render = function(){ _render(); renderWho(); };

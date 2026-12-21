@@ -319,6 +319,8 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
 /* moje linie */
 .card.mine{border:2px solid #C9A227;box-shadow:0 0 0 3px rgba(201,162,39,.18)}
 .card.me{border:2.5px solid #C9A227;box-shadow:0 0 0 5px rgba(201,162,39,.28)}
+.docbadge{position:absolute;right:8px;bottom:-9px;height:19px;border-radius:10px;border:1px solid #C9A227;background:#FFF8E1;font:600 11px/17px Inter,system-ui,sans-serif;padding:0 6px;cursor:pointer;color:#6B5410;z-index:2}
+.docbadge:hover{background:#F6E7A8}
 .mebadge{position:absolute;top:-10px;left:10px;background:#C9A227;color:#fff;font-size:10.5px;font-weight:700;border-radius:8px;padding:1px 7px;letter-spacing:.04em}
 /* mobilní zobrazení */
 #mview{display:none;flex:1;overflow-y:auto;background:var(--bg);padding:14px 14px 90px}
@@ -738,7 +740,7 @@ function render(){
     const av = ph ? `background-image:url(${ph})` : `background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`;
     h += `<div class="${cls}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px" role="button" tabindex="0">${!n.dup&&n.id===D.me?'<span class="mebadge">VY</span>':''}
       <span class="av" style="${av}">${ph?'':esc(initials(p.n))}<i style="background:${dotOf(n.id)}"></i></span>
-      <span class="nm"><b>${esc(p.n)}</b><span>${n.dup?'↑ stejná osoba jako výše':esc(sub(n.id))}</span></span></div>`;
+      <span class="nm"><b>${esc(p.n)}</b><span>${n.dup?'↑ stejná osoba jako výše':esc(sub(n.id))}</span></span>${!n.dup&&docsOf(n.id).length?`<button type="button" class="docbadge" data-docof="${n.id}" title="Zápisy z matrik a dokumenty" aria-label="Dokumenty: ${esc(p.n)}">📜${docsOf(n.id).length>1?' '+docsOf(n.id).length:''}</button>`:''}</div>`;
   }
   const s = S.sel && LAY.pos[S.sel];
   if (s){
@@ -804,6 +806,7 @@ view.addEventListener('click', e=>{
   if (e.target.closest('.plusbtn')){ menuOpen=!menuOpen; render(); return; }
   const mi = e.target.closest('.amenu button'); if (mi){ menuOpen=false; render(); openAdd(mi.dataset.add, S.sel); return; }
   if (e.target.closest('.amenu')) return;
+  const db = e.target.closest('.docbadge'); if (db){ const id=db.dataset.docof, l=docsOf(id); menuOpen=false; select(id); if (l.length===1) openViewer(l[0].id); else document.getElementById('docsec')?.scrollIntoView({behavior:'smooth', block:'start'}); return; }
   if (menuOpen){ menuOpen=false; const c0=e.target.closest('.card'); if (!c0 || c0.dataset.id===S.sel){ render(); return; } }
   const c = e.target.closest('.card'); if (c){ const id=c.dataset.id; if (c.classList.contains('dup')){ select(id, true); } else select(id); return; }
   if (e.target===view || e.target===world || e.target===cards || e.target===svg){ S.sel=null; save(); render(); }
@@ -914,7 +917,7 @@ function renderPanel(){
     </div>` : ''}
     ${p.story?`<div class="sec"><h3>Příběh</h3><div class="story">${esc(p.story)}</div></div>`:''}
     ${(p.facts||[]).length?`<details><summary>${p.c==="o"?"Co víme z matrik":"Co víme"} (${p.facts.length})</summary><ul>${p.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></details>`:''}
-    ${docsOf(k).length||canWrite()?`<div class="sec"><h3>Dokumenty a matriky</h3>
+    ${docsOf(k).length||canWrite()?`<div class="sec" id="docsec"><h3>Dokumenty a matriky</h3>
       ${docsOf(k).length?`<div class="docs">${docsOf(k).map(d=>`<button type="button" class="doc" data-doc="${d.id}"><img data-docimg="${d.id}" alt=""><span>${esc(d.title||'Dokument')}</span></button>`).join('')}</div>`:'<div class="meta" style="font-size:13px">Zatím žádné. Sem patří skeny z matrik, staré listiny a dokumenty.</div>'}
       ${canWrite()?`<div style="margin-top:10px"><button type="button" class="btn" id="docadd">📄 Přidat dokument</button></div>`:''}
     </div>`:''}
@@ -1664,7 +1667,9 @@ async function renderAdmin(){
   if (sub==='set'){
     const LIM=500e6, used=ADM.db_bytes||0, pct=Math.min(100,used/LIM*100);
     const left=Math.max(0,LIM-used), avg=ADM.photo_count?ADM.photo_bytes/ADM.photo_count:45000, avgc=ADM.chat_img_count?ADM.chat_img_bytes/ADM.chat_img_count:200000;
-    pane.innerHTML = `<div class="adcard"><h3 class="serif">Co musím schvalovat já</h3><div class="meta" style="margin-bottom:6px">Platí pro všechny, u kterých v části Členové a práva necháte „Podle nastavení“.</div>
+    pane.innerHTML = `<div class="adcard"><h3 class="serif">Hromadný import dokumentů</h3><div class="meta" style="margin-bottom:8px">Vyberte soubor se skeny a přepisy (končí na .json). Všechno se nahraje najednou a přiřadí k lidem. Co už v aplikaci je, se přeskočí.</div>
+        <input type="file" id="impfile" accept=".json,application/json"><div class="meta" id="impstat" style="margin-top:8px"></div></div>
+      <div class="adcard"><h3 class="serif">Co musím schvalovat já</h3><div class="meta" style="margin-bottom:6px">Platí pro všechny, u kterých v části Členové a práva necháte „Podle nastavení“.</div>
         <label class="swrow"><input type="checkbox" id="snew" ${ADM.approve_new?'checked':''}><span><b>Nové osoby ve stromu</b><br><small>Když je vypnuté, nová osoba se ukáže hned a bez oranžové tečky.</small></span></label>
         <label class="swrow"><input type="checkbox" id="sedit" ${ADM.approve_edits?'checked':''}><span><b>Opravy údajů</b> (jména, data, místa)<br><small>Když je zapnuté, původní údaj z bádání se uchová a můžete změnu jedním klikem vrátit.</small></span></label>
         <div style="margin-top:10px"><button class="btn pri" id="ssave">Uložit</button></div>
@@ -1680,6 +1685,29 @@ async function renderAdmin(){
   }
 }
 const sub_ = k => sub(k);
+async function importDocs(file, say){
+  let j; try { j=JSON.parse(await file.text()); } catch(e){ j=null; }
+  if (!j || j.type!=='nase-rodina-dokumenty' || !Array.isArray(j.docs)) throw new Error('Tohle není soubor s dokumenty pro tuto aplikaci.');
+  await reload();
+  let added=0, skipped=0; const missing=[];
+  for (let i=0;i<j.docs.length;i++){ const d=j.docs[i]; say(`Nahrávám ${i+1} z ${j.docs.length}: ${d.title}`);
+    const people=(d.people||[]).filter(k=>P()[k]);
+    if (!people.length){ missing.push(d.title); continue; }
+    const old=(D.docs||[]).find(x=>x.title===d.title);
+    if (old && (old.text||!d.text)){ skipped++; continue; }
+    let id=old&&old.id;
+    if (!id){ id=await rpc('add_doc',{p_sid:SID,p_people:people,p_title:d.title,p_img:d.img}); idbPut('d'+id, d.img); added++; }
+    if (d.text) await rpc('edit_doc',{p_sid:SID,p_id:id,p_title:d.title,p_people:old?old.p:people,p_text:d.text});
+  }
+  await reload(); render();
+  return `Hotovo. Přidáno: ${added}, už tam bylo: ${skipped}.`+(missing.length?` Bez osoby ve stromu: ${missing.join(', ')}.`:'');
+}
+document.getElementById('adminv').addEventListener('change', async e=>{
+  if (e.target.id!=='impfile') return; const inp=e.target, f=inp.files[0]; if (!f) return;
+  const st=document.getElementById('impstat'); inp.disabled=true;
+  try { st.textContent=await importDocs(f, t=>st.textContent=t); } catch(er){ st.textContent='Import se zastavil: '+er.message+' Vyberte soubor znovu, pokračuje se tam, kde skončil.'; }
+  inp.disabled=false; inp.value='';
+});
 document.getElementById('adminv').addEventListener('click', async e=>{
   const t=e.target.closest('button,input'); if (!t) return;
   if (t.dataset.asub){ S.asub=t.dataset.asub; renderAdmin(); return; }
@@ -1757,7 +1785,7 @@ function lineHighlight(){
 const isMobileView = () => S.view ? S.view==='mobile' : innerWidth < 820;
 function applyView(){ document.documentElement.dataset.view = isMobileView() ? 'mobile' : 'standard';
   const b=document.getElementById('viewbtn'); if (b) b.textContent = isMobileView() ? '🖥️ Standardní zobrazení' : '📱 Mobilní zobrazení'; }
-function mcard(k){ const p=P()[k]; const ML=myLine(); return `<button class="mcard ${ML.has(k)?'mine':''}" data-mf="${k}">${avHtml(k,34)}<span style="min-width:0;flex:1"><b>${esc(p.n)}</b><span class="y">${esc(sub(k))}</span></span>${k===D.me?'<span class="mebadge">VY</span>':''}</button>`; }
+function mcard(k){ const p=P()[k]; const ML=myLine(); return `<button class="mcard ${ML.has(k)?'mine':''}" data-mf="${k}">${avHtml(k,34)}<span style="min-width:0;flex:1"><b>${esc(p.n)}</b><span class="y">${esc(sub(k))}</span></span>${docsOf(k).length?'<span title="Má zápisy z matrik">📜</span>':''}${k===D.me?'<span class="mebadge">VY</span>':''}</button>`; }
 function renderMobile(){
   const box=document.getElementById('mview'); if (!box) return;
   let f = S.mfocus && ex(S.mfocus) ? S.mfocus : (ex(D.me) ? D.me : DEFAULT_ROOT[0]);

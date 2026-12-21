@@ -250,6 +250,17 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
 .book figure img{max-width:100%;max-height:120mm;display:block;border:1px solid #DDD6C8}
 .book figcaption{font:9pt Inter,system-ui,sans-serif;color:#4A5450;margin-top:1mm}
 .book .prepis{white-space:pre-wrap;font:8.5pt/1.45 Georgia,serif;background:#F7F4EE;padding:2.5mm 3mm;margin-top:1.5mm;break-inside:auto}
+.book .lines{break-before:page;page-break-before:always}
+.book .ln{break-inside:avoid;page-break-inside:avoid;margin:0 0 8mm}
+.book .ln h3{margin:0}.book .ln .lsub{font:9.5pt Inter,system-ui,sans-serif;color:#5E6863;margin:0 0 3mm}
+.book .lnc{display:flex;gap:3mm;align-items:center;border:1px solid #D9D2C4;border-radius:3mm;padding:2mm 3mm;background:#fff;max-width:120mm;margin-left:var(--ind,0)}
+.book .lnc.key{border:1.5px solid #2D6A55;background:#F1F7F4}
+.book .lnc .g{font:600 7.5pt Inter,system-ui,sans-serif;color:#2D6A55;text-transform:uppercase;letter-spacing:.05em;width:24mm;flex:none}
+.book .lnc b{font:600 11pt 'Fraunces',Georgia,serif;display:block}
+.book .lnc span{font:8.5pt Inter,system-ui,sans-serif;color:#4A5450;display:block}
+.book .lnc .ph{width:10mm;height:10mm}
+.book .arr{margin:.6mm 0 .6mm 40mm;color:#9AA5A0;font:9pt Inter,system-ui,sans-serif;height:4mm;border-left:1.5px solid #B9C4BE;padding-left:2mm}
+.book .kids{max-width:120mm;font:9pt Inter,system-ui,sans-serif;color:#4A5450;border:1px dashed #C9C2B4;border-radius:3mm;padding:2mm 3mm}
 .prset{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:10px 0}
 .prset label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut2)}
 .prset label.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
@@ -1251,6 +1262,44 @@ function bookPeople(o){
     if (o.who==='story'){ const has=p.story||(p.facts||[]).length||D.memories.some(m=>m.p===k)||docsOf(k).length; if (!has) return false; }
     return true; });
 }
+const GEN_NM=['','rodiče','prarodiče','praprarodiče'];
+function genName(n){ return n<=3?GEN_NM[n]:(n-1)+'. generace předků'; }
+function surnameOf(k){ const p=P()[k]; if (!p) return ''; const w=p.n.replace(/\(.*?\)/g,'').replace(/,.*$/,'').trim().split(/\s+/); const last=w[w.length-1]||''; return last.replace(/ml\.?$/,'').trim(); }
+function rodName(k){ const p=P()[k]; let sn=(p.maiden&&!p.maiden.startsWith('?'))?p.maiden.split(/[ ,(]/)[0]:surnameOf(k);
+  sn=sn.replace(/ová$/,'').replace(/á$/,'ý'); return sn; }
+function directLines(roots){
+  const lines=[], seen=new Set();
+  for (const r of roots.filter(ex)){
+    // cesta dolů: pro každého předka, kterým dítětem vede k r
+    const down={}, depth={[r]:0}, q=[r];
+    while (q.length){ const c=q.shift(); for (const par of parentsOf(c)){ if (par in depth) continue; depth[par]=depth[c]+1; down[par]=c; q.push(par); } }
+    const starts=[r, ...Object.keys(down).filter(a=>P()[down[a]].m===a)];  // r a každá žena, přes kterou vede jiný rod
+    for (const st of starts){
+      const up=[st]; let x=st; while (ex(P()[x].f)){ x=P()[x].f; up.push(x); }
+      if (up.length<3 && st!==r) continue; if (up.length<2) continue;
+      const key=up[up.length-1]; if (seen.has(key)) continue; seen.add(key);
+      const path=[]; let y=st; while (y!==r){ y=down[y]; path.push(y); }   // od st dolů k r
+      lines.push({r, st, chain:[...up.reverse(), ...path], top:up.length});
+    }
+  }
+  return lines.sort((a,b)=>b.chain.length-a.chain.length);
+}
+function lineHtml(L, photos, rootPair){
+  const r=L.r;
+  const rod=rodName(L.chain[0]);
+  const sub_=L.st===r?`Přímá linie po otcích – od nejstaršího předka až k: ${esc(P()[r].n)}`:`Přes ${esc(P()[L.st].n)}${P()[L.st].maiden?' (roz. '+esc(P()[L.st].maiden)+')':''} – od nejstaršího předka až k: ${esc(P()[r].n)}`;
+  const gen=rod.endsWith('ý')?rod.slice(0,-1)+'ých':rod.endsWith('a')?rod.slice(0,-1)+'ů':rod+'ů';
+  let h=`<div class="ln"><h3>Rod ${esc(gen)}</h3><div class="lsub">${sub_}</div>`;
+  L.chain.forEach((k,i)=>{ const p=P()[k], next=L.chain[i+1];
+    const co = next ? [P()[next].f,P()[next].m].find(x=>x&&x!==k&&ex(x)) : partnersOf(k)[0];
+    const d=L.chain.length-1-i, ph=photos?phUrl(k):'';
+    const info=[p.b||p.d?(p.b?'* '+p.b:'')+(p.d?(p.b?' · ':'')+'† '+p.d:''):'', p.bp?place(p.bp)||p.bp:'', p.occ||''].filter(Boolean).map(esc).join(' · ');
+    if (i) h+=`<div class="arr"></div>`;
+    h+=`<div class="lnc ${k===L.st||k===r?'key':''}">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div class="g">${d===0?'střed stromu':genName(d)}</div><div><b>${esc(p.n)}</b>${info?`<span>${info}</span>`:''}${co?`<span>∞ ${esc(P()[co].n)}</span>`:''}</div></div>`; });
+  const kids=childrenOf(r).filter(ex);
+  if (kids.length){ h+=`<div class="arr"></div><div class="kids"><b style="font:600 9pt Inter,system-ui,sans-serif">Děti:</b> ${kids.map(c=>esc(P()[c].n)+(childrenOf(c).length?` (vnoučata: ${childrenOf(c).map(g=>esc(P()[g].n.split(' ')[0])).join(', ')})`:'')).join(' · ')}</div>`; }
+  return h+'</div>';
+}
 async function buildBook(o){
   const ks=bookPeople(o), byr=k=>{ const y=+yr(P()[k].b); return y||9999; };
   const groups={};
@@ -1278,7 +1327,8 @@ async function buildBook(o){
     return h+'</article>'; };
   const today=new Date().toLocaleDateString('cs-CZ',{day:'numeric',month:'long',year:'numeric'});
   return `<div class="book"><div class="cover"><h1>${esc(o.btitle||'Naše rodina')}</h1><p>Kniha příběhů, zápisů z matrik a vzpomínek</p><p style="margin-top:14mm">${ks.length} osob · vytištěno ${today}</p></div>
-    <div class="toc"><h2>Obsah</h2>${chs.map(c=>`<p style="margin:3mm 0 1mm"><b>${esc(c.g)}</b></p><ul>${c.ks.map(k=>`<li>${esc(P()[k].n)}${yr(P()[k].b)?` (${yr(P()[k].b)})`:''}</li>`).join('')}</ul>`).join('')}</div>
+    <div class="toc"><h2>Obsah</h2>${chs.map(c=>`<p style="margin:3mm 0 1mm"><b>${esc(c.g)}</b></p><ul>${c.ks.map(k=>`<li>${esc(P()[k].n)}${yr(P()[k].b)?` (${yr(P()[k].b)})`:''}</li>`).join('')}</ul>`).join('')}${o.lines?'<p style="margin:3mm 0 1mm"><b>Přímé linie</b> – zjednodušený rodokmen po rodech (hned za obsahem)</p>':''}</div>
+    ${o.lines?(()=>{ const roots=S.root.filter(ex), LS=directLines(roots); return LS.length?`<div class="lines"><h2 class="ch" style="break-before:auto;page-break-before:auto">Přímé linie – zjednodušený rodokmen</h2><p style="font:9.5pt Inter,system-ui,sans-serif;color:#4A5450;margin:0 0 5mm">Každá linie vede od nejstaršího známého předka rovnou dolů až k ${roots.map(k=>esc(P()[k].n)).join(' a ')}. Zeleně orámovaný je člověk, přes kterého se rod do naší rodiny dostal.</p>${LS.map(L=>lineHtml(L,o.photos,roots.length>1)).join('')}</div>`:''; })():''}
     ${chs.map(c=>`<h2 class="ch">${esc(c.g)}</h2>${c.ks.map(art).join('')}`).join('')}</div>`;
 }
 async function waitImages(el){ await Promise.all([...el.querySelectorAll('img')].map(i=>i.complete?null:new Promise(r=>{ i.onload=i.onerror=r; }))); }
@@ -1301,7 +1351,7 @@ async function ensureAllPhotos(ids){
 }
 function renderPrintAdmin(){
   const pane=document.getElementById('adpane');
-  const o=Object.assign({cols:6,rows:'1',orient:'port',photos:true,title:'Rodokmen naší rodiny',who:'story',mem:true,docs:true,prepis:true,bphotos:true,btitle:'Naše rodina'},PRO);
+  const o=Object.assign({cols:6,rows:'1',orient:'port',photos:true,title:'Rodokmen naší rodiny',who:'story',mem:true,docs:true,prepis:true,bphotos:true,lines:true,btitle:'Naše rodina'},PRO);
   Object.assign(PRO,o);
   const L=treeSheetsPlan(o), rootNames=S.root.filter(ex).map(k=>P()[k].n).join(' a ');
   const bk=bookPeople(o);
@@ -1323,6 +1373,7 @@ function renderPrintAdmin(){
     <div class="prset">
       <label>Koho zahrnout<select data-po="who"><option value="story" ${o.who==='story'?'selected':''}>jen ty, o kterých něco víme</option><option value="all" ${o.who==='all'?'selected':''}>všechny osoby ve stromu</option><option value="dead" ${o.who==='dead'?'selected':''}>jen předky (zesnulé)</option></select></label>
       <label>Název knihy<input type="text" data-po="btitle" value="${esc(o.btitle)}"></label>
+      <label class="ck"><input type="checkbox" data-po="lines" ${o.lines?'checked':''}> přímé linie (zjednodušený rodokmen)</label>
       <label class="ck"><input type="checkbox" data-po="mem" ${o.mem?'checked':''}> vzpomínky rodiny</label>
       <label class="ck"><input type="checkbox" data-po="docs" ${o.docs?'checked':''}> dokumenty a skeny</label>
       <label class="ck"><input type="checkbox" data-po="prepis" ${o.prepis?'checked':''}> přepisy dokumentů</label>

@@ -1276,7 +1276,7 @@ function directLines(roots){
     const starts=[r, ...Object.keys(down).filter(a=>P()[down[a]].m===a)];  // r a každá žena, přes kterou vede jiný rod
     for (const st of starts){
       const up=[st]; let x=st; while (ex(P()[x].f)){ x=P()[x].f; up.push(x); }
-      if (up.length<3 && st!==r) continue; if (up.length<2) continue;
+      if (up.length<3) continue;
       const key=up[up.length-1]; if (seen.has(key)) continue; seen.add(key);
       const path=[]; let y=st; while (y!==r){ y=down[y]; path.push(y); }   // od st dolů k r
       lines.push({r, st, chain:[...up.reverse(), ...path], top:up.length});
@@ -1288,7 +1288,7 @@ function lineHtml(L, photos, rootPair){
   const r=L.r;
   const rod=rodName(L.chain[0]);
   const sub_=L.st===r?`Přímá linie po otcích – od nejstaršího předka až k: ${esc(P()[r].n)}`:`Přes ${esc(P()[L.st].n)}${P()[L.st].maiden?' (roz. '+esc(P()[L.st].maiden)+')':''} – od nejstaršího předka až k: ${esc(P()[r].n)}`;
-  const gen=rod.endsWith('ý')?rod.slice(0,-1)+'ých':rod.endsWith('a')?rod.slice(0,-1)+'ů':rod+'ů';
+  const gen=rod.endsWith('ý')?rod.slice(0,-1)+'ých':rod.endsWith('a')?rod.slice(0,-1)+'ů':/[^aeiouyáéíóúůý]ek$/.test(rod)?rod.slice(0,-2)+'ků':rod+'ů';
   let h=`<div class="ln"><h3>Rod ${esc(gen)}</h3><div class="lsub">${sub_}</div>`;
   L.chain.forEach((k,i)=>{ const p=P()[k], next=L.chain[i+1];
     const co = next ? [P()[next].f,P()[next].m].find(x=>x&&x!==k&&ex(x)) : partnersOf(k)[0];

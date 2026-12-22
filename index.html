@@ -183,6 +183,14 @@ body.t-chat #app, body.t-admin #app, body.t-diary #app, body:not(.t-tree) .searc
 .diaed:empty:before{content:attr(data-ph);color:var(--mut)}
 .diabar{position:sticky;top:0;z-index:2;display:flex;gap:6px;flex-wrap:wrap;background:var(--bg);padding:6px 0}
 .diabar button{border:1px solid #DDD8CC;background:#fff;border-radius:10px;min-width:40px;height:38px;padding:0 12px;font-size:14px;cursor:pointer;color:var(--ink)}
+.diamini{display:flex;gap:10px;align-items:center;width:100%;text-align:left;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;margin-bottom:8px;cursor:pointer}
+.diamini img,.diamini .noimg{width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;font-size:24px}
+.diamini span:last-child{display:flex;flex-direction:column;min-width:0}
+.diamini small{color:var(--mut)}
+.diappl{background:#fff;border:1px solid #DDD8CC;border-radius:12px;padding:10px 12px}
+.diappl summary{cursor:pointer;font-weight:600;font-size:14px}
+.diappl div{display:flex;flex-direction:column;gap:8px;max-height:220px;overflow:auto;margin-top:10px}
+.diappl label{display:flex;gap:8px;align-items:center}
 .diaacts{display:flex;gap:8px;flex-wrap:wrap}
 @media screen and (max-width:560px){ header .logo{display:none} header{gap:4px;padding-left:6px;padding-right:6px} header .tabs{padding:2px} header .tabs button{padding:8px 6px;font-size:12.5px;gap:3px} header #pendbtn{display:none} header .search{min-width:40px;flex:1 1 40px} header .who-btn{padding:2px} }
 .chatwrap{max-width:760px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:0 16px}
@@ -996,6 +1004,7 @@ function renderPanel(){
       ${docsOf(k).length?`<div class="docs">${docsOf(k).map(d=>`<button type="button" class="doc" data-doc="${d.id}"><img data-docimg="${d.id}" alt=""><span>${esc(d.title||'Dokument')}</span></button>`).join('')}</div>`:'<div class="meta" style="font-size:13px">Zatím žádné. Sem patří rodinné fotky, skeny z matrik a staré listiny.</div>'}
       ${canWrite()?`<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn pri" id="photoadd">📷 Přidat fotku</button><button type="button" class="btn" id="docadd">📄 Přidat dokument</button></div>`:''}
     </div>`:''}
+    ${diaSection(k)}
     <div class="sec"><h3>Vzpomínky rodiny</h3>
       <div style="display:flex;flex-direction:column;gap:10px">
       ${mem.map(m=>`<div class="mem"><div class="who">${avHtml(m.who,28)}${esc(ex(m.who)?short(m.who):'?')}<small>${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div><p data-memtext="${m.id}">${mentionHtml(m.text)}</p>
@@ -1024,6 +1033,8 @@ document.getElementById('pn').addEventListener('click', e=>{
   if (t.dataset.doc){ openViewer(+t.dataset.doc); return; }
   if (t.id==='docadd'){ openDocAdd(S.sel); return; }
   if (t.dataset.wedit){ openWed(S.sel, t.dataset.wedit); return; }
+  if (t.dataset.story){ diaFromCard(+t.dataset.story); return; }
+  if (t.hasAttribute('data-storynew')){ diaFromCard(null, S.sel); return; }
   if (t.id==='homeset'){ openHome(S.sel); return; }
   if (t.id==='petadd'){ openPetAdd(S.sel); return; }
   if (t.dataset.petdel){ const k=S.sel, i=+t.dataset.petdel; if (!confirm('Smazat mazlíčka '+petsOf(k)[i].n+'?')) return; commit(()=>{ const a=petsOf(k).filter((_,j)=>j!==i); if (a.length) P()[k].pets=a; else delete P()[k].pets; }).then(()=>{ render(); toast('Smazáno.'); }).catch(()=>{}); return; }
@@ -2166,15 +2177,43 @@ async function diaOpen(id){
     ${okImg(s.cover)?`<img class="cover" src="${s.cover}" alt="">`:''}<h2 class="serif">${esc(s.title)}</h2>
     <small>${diaDate(s.t)}${diaWho(s.who)?' · '+esc(diaWho(s.who)):''}</small>
     <div class="diatext">${cleanHtml(s.body)}</div>
+    ${(s.p||[]).filter(ex).length?`<small>Týká se: ${(s.p||[]).filter(ex).map(k=>esc(P()[k].n)).join(', ')}</small>`:''}
     ${mine?'<div class="diaacts"><button type="button" class="btn" data-dia="edit">Upravit</button><button type="button" class="btn" data-dia="del">Smazat</button></div>':''}</article>`;
   diaEl().scrollTop=0;
 }
-function diaEdit(s){
+/* příběhy v kartě žijícího člověka */
+let diaLoading=false, diaAt=0;
+function diaSecHtml(k){
+  const l=(DIA.list||[]).filter(s=>(s.p||[]).includes(k)||s.who===k);
+  return `<div class="sec" id="diasec"><h3>Rodinný deník</h3>
+    ${l.map(s=>`<button type="button" class="diamini" data-story="${s.id}">${okImg(s.thumb)?`<img src="${s.thumb}" alt="">`:'<span class="noimg">📖</span>'}<span><b>${esc(s.title)}</b><small>${diaDate(s.t)}</small></span></button>`).join('')}
+    ${l.length?'':`<div class="meta" style="font-size:13px;margin-bottom:8px">${DIA.list?'Zatím žádný příběh.':'Načítám…'}</div>`}
+    ${canWrite()?'<button type="button" class="btn" data-storynew>✍️ Napsat příběh</button>':''}</div>`;
+}
+function diaSection(k){
+  if (!living(k)) return '';
+  if (!diaLoading && (!DIA.list || Date.now()-diaAt>60000)){ diaLoading=true;
+    rpc('list_stories',{p_sid:SID}).then(l=>{ DIA.list=l; diaAt=Date.now(); }).catch(()=>{ DIA.list=[]; diaAt=Date.now(); })
+      .finally(()=>{ diaLoading=false; const el=document.getElementById('diasec'); if (el && S.sel && ex(S.sel)) el.outerHTML=diaSecHtml(S.sel); }); }
+  return diaSecHtml(k);
+}
+function diaFromCard(id, k){
+  if (DIA.dirty && !confirm('Máte rozepsaný neuložený příběh. Zahodit ho?')) { tab('diary'); return; }
+  DIA.dirty=false; DIA.mode='list'; document.getElementById('panel').classList.remove('open');
+  tab('diary'); if (id) diaOpen(id); else diaEdit(null, k);
+}
+function diaPeople(s, pre){
+  const sel=new Set(s?(s.p||[]):pre?[pre]:[]);
+  const ks=Object.keys(P()).filter(k=>ex(k)&&(living(k)||sel.has(k))).sort((a,b)=>(sel.has(b)-sel.has(a))||P()[a].n.localeCompare(P()[b].n,'cs'));
+  return `<details class="diappl" ${sel.size?'open':''}><summary>Koho se příběh týká (ukáže se v jejich kartě)</summary><div>${ks.map(k=>`<label><input type="checkbox" data-sp="${k}" ${sel.has(k)?'checked':''}>${esc(P()[k].n)}</label>`).join('')}</div></details>`;
+}
+function diaEdit(s, pre){
   DIA.mode='edit'; DIA.story=s; DIA.cover=null; DIA.thumb=null; DIA.range=null; DIA.dirty=false;
   diaEl().innerHTML=`<div class="dia"><button type="button" class="btn" data-dia="cancel">‹ Zrušit</button>
     <label class="fld">Název příběhu<input id="stitle" maxlength="200" value="${esc(s?s.title:'')}" placeholder="např. Vánoce 2026"></label>
     <label class="fld">Úvodní fotka<input type="file" id="scover" accept="image/*"></label>
     <img class="cover" id="scoverimg" alt="" ${s&&okImg(s.cover)?`src="${s.cover}"`:'hidden'}>
+    ${diaPeople(s, pre)}
     <div class="diabar"><button type="button" data-cmd="bold" title="Tučně"><b>B</b></button><button type="button" data-cmd="italic" title="Kurzíva"><i>I</i></button><button type="button" data-cmd="h3" title="Nadpis">Nadpis</button><button type="button" data-cmd="p" title="Běžný text">Text</button><button type="button" data-cmd="insertUnorderedList" title="Seznam">• Seznam</button><button type="button" data-cmd="img">📷 Fotka</button></div>
     <div class="diatext diaed" id="sbody" contenteditable="true" data-ph="Začněte psát…">${s?cleanHtml(s.body):''}</div>
     <input type="file" id="simg" accept="image/*" hidden>
@@ -2194,9 +2233,11 @@ async function diaSave(btn){
   const title=document.getElementById('stitle').value.trim(); if (!title){ toast('Napište název příběhu.'); return; }
   const body=cleanHtml(document.getElementById('sbody').innerHTML);
   if (body.length>8000000){ toast('Příběh je moc velký. Ubrat pár fotek, nebo ho rozdělte na dva.'); return; }
+  const people=[...diaEl().querySelectorAll('[data-sp]:checked')].map(x=>x.dataset.sp);
   btn.disabled=true; btn.textContent='Ukládám…';
   try { const id=await rpc('save_story',{p_sid:SID,p_id:DIA.story?DIA.story.id:null,p_title:title,p_cover:DIA.cover,p_thumb:DIA.thumb,p_body:body});
-    DIA.dirty=false; DIA.list=null; toast('Příběh je uložený.'); await diaOpen(id); }
+    let warn=''; try { await rpc('set_story_people',{p_sid:SID,p_id:id,p_people:people}); } catch(e){ if (people.length) warn=' Zaškrtnuté osoby se neuložily – správce musí spustit druhý kód pro deník.'; }
+    DIA.dirty=false; DIA.list=null; toast('Příběh je uložený.'+warn); await diaOpen(id); }
   catch(e){ btn.disabled=false; btn.textContent='Uložit příběh'; toast(diaErr(e)); }
 }
 (function(){

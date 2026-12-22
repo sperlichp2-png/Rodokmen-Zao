@@ -73,7 +73,9 @@ header{height:60px;background:#fff;border-bottom:1px solid var(--line);display:f
 .ring{position:absolute;width:44px;height:26px;border-radius:13px;background:var(--g);color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center}
 .collabel{position:absolute;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);width:184px}
 #ctrl{position:absolute;left:16px;bottom:16px;display:flex;gap:6px;align-items:center;z-index:5}
-#ctrl .btn{background:#fff}
+#ctrl .btn{background:#fff;flex:none;white-space:nowrap}
+#ctrl{max-width:calc(100% - 32px);overflow-x:auto;touch-action:pan-x;scrollbar-width:none;overscroll-behavior-x:contain}
+@media screen and (max-width:820px){ #ctrl{left:0;bottom:0;max-width:100%;width:100%;box-sizing:border-box;padding:10px 12px;background:rgba(245,243,238,.95);border-top:1px solid #DDD8CC} }
 #hint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 14px;font-size:12.5px;color:var(--mut2);box-shadow:0 2px 8px rgba(30,36,34,.08);white-space:nowrap;z-index:4}
 #legend{position:absolute;right:16px;bottom:16px;display:flex;gap:14px;font-size:12px;color:var(--mut2);z-index:4;background:rgba(245,243,238,.9);padding:6px 10px;border-radius:10px;flex-wrap:wrap}
 #legend span{display:flex;align-items:center;gap:5px}
@@ -379,6 +381,8 @@ html[data-view=mobile] body.t-tree #view{display:none}
 html[data-view=mobile] body.t-tree #mview{display:block}
 .mbar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .mbar .btn{height:38px;border-radius:19px}
+@media screen and (max-width:820px){ .mbar{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;flex-wrap:nowrap;overflow-x:auto;padding:10px 12px;background:rgba(245,243,238,.97);border-top:1px solid #DDD8CC;scrollbar-width:none;overscroll-behavior-x:contain}
+  .mbar .btn{flex:none;white-space:nowrap;background:#fff} }
 .msec{font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin:14px 2px 6px}
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mcard{position:relative;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 10px;cursor:pointer;text-align:left;width:100%;min-width:0}

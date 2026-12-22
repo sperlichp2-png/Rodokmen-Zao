@@ -2294,6 +2294,40 @@ function openHome(k){
   bg.style.display='flex';
 }
 
+/* ---------- tlačítko Zpět v telefonu: nejdřív zavře to, co je otevřené, teprve pak aplikaci ---------- */
+const BACK = {pushed: (history.state&&history.state.n)||0, focus: []};
+const backFocus = () => S.mfocus && ex(S.mfocus) ? S.mfocus : (ex(D.me) ? D.me : DEFAULT_ROOT[0]);
+function backLayers(){
+  const l=[];  // od spodní vrstvy k horní
+  if (S.tab==='tree' && isMobileView()) BACK.focus.forEach(()=>l.push(()=>{ const f=BACK.focus.pop(); if (ex(f)){ S.mfocus=f; save(); renderMobile(); } }));
+  if (S.tab!=='tree') l.push(()=>tab('tree'));
+  if (S.tab==='diary' && DIA.mode!=='list'){
+    const cancel=()=>document.querySelector('#diaryv [data-dia="cancel"]')?.click();
+    if (DIA.mode==='read') l.push(()=>diaList());
+    else { if (DIA.story) l.push(cancel); l.push(cancel); }
+  }
+  const panel=document.getElementById('panel');
+  if (S.tab==='tree' && panel.classList.contains('open') && getComputedStyle(document.getElementById('close')).display!=='none') l.push(()=>panel.classList.remove('open'));
+  if (menuOpen && S.tab==='tree') l.push(()=>{ menuOpen=false; render(); });
+  if (document.body.classList.contains('pr-prev')) l.push(prClose);
+  if (bg.style.display==='flex') l.push(()=>{ const c=dlg.querySelector('#cancel'); c ? c.click() : closeDlg(); });
+  if (viewer.style.display==='flex') l.push(closeViewer);
+  if (getComputedStyle(um).display!=='none') l.push(()=>{ um.style.display='none'; });
+  return l;
+}
+function backSync(){ if (!booted) return; const n=backLayers().length; while (BACK.pushed<n) history.pushState({n:++BACK.pushed}, ''); }
+document.addEventListener('click', ()=>{
+  if (!booted) return; const was=backFocus(), tree=S.tab==='tree';
+  setTimeout(()=>{ if (tree && isMobileView() && backFocus()!==was){ BACK.focus.push(was); if (BACK.focus.length>30) BACK.focus.shift(); } backSync(); }, 0);
+  setTimeout(backSync, 700);
+}, true);
+addEventListener('popstate', e=>{
+  BACK.pushed=(e.state&&e.state.n)||0;
+  const top=booted ? backLayers().pop() : null;
+  if (!top){ history.back(); return; }  // není kam se vracet
+  top(); setTimeout(backSync, 50);
+});
+
 async function boot(){
   document.getElementById('login').classList.remove('show'); clearInterval(pairTimer);
   document.getElementById('loading').style.display='flex';

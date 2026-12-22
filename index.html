@@ -117,7 +117,8 @@ textarea:focus,input:focus{border-color:var(--g)}
 #close{display:none}
 /* dialog */
 #dlgbg{position:fixed;inset:0;background:rgba(30,36,34,.35);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
-#dlg{background:#fff;border-radius:18px;width:420px;max-width:100%;padding:22px 22px 18px;box-shadow:0 20px 60px rgba(30,36,34,.3);display:flex;flex-direction:column;gap:14px}
+#dlg{background:#fff;border-radius:18px;width:420px;max-width:100%;padding:22px 22px 18px;box-shadow:0 20px 60px rgba(30,36,34,.3);display:flex;flex-direction:column;gap:14px;max-height:calc(100dvh - 32px);overflow:auto}
+#dlg>*{flex-shrink:0}
 #dlg h4{margin:0;font-size:21px;font-weight:600}
 #dlg .sub{font-size:13px;color:var(--mut);margin-top:2px}
 .seg{display:flex;background:#EFECE5;border-radius:12px;padding:3px}
@@ -1388,7 +1389,7 @@ function openDocAdd(k, doc, photo){
   const pre=doc?doc.p:[k]; const ch=docPeopleChoices(k, pre);
   dlg.innerHTML = `
     <div><h4 class="serif">${doc?'Upravit':photo?'Přidat fotku':'Přidat dokument'}</h4><div class="sub">${photo?'Fotka se ukáže u každého, koho na ní označíte.':'Sken z matriky, stará listina, dopis…'}</div></div>
-    ${doc?'':`<label class="fld">${photo?'Fotka':'Obrázek'}<input type="file" id="dfile" accept="image/*" required></label>`}
+    ${doc?'':`<label class="fld">${photo?'Fotka':'Obrázek'}<input type="file" id="dfile" accept="image/*" required></label><div id="dprev" style="display:none;text-align:center;flex:none"><img id="dpimg" alt="" style="max-width:100%;max-height:220px;border-radius:10px;display:block;margin:0 auto 8px"><button type="button" class="btn" id="drot">⟳ Otočit fotku</button></div>`}
     <label class="fld">${photo?'Popisek (nepovinný)':'Název'}<input id="dtitle" value="${esc(doc?doc.title:'')}" placeholder="${photo?'např. Babička a děda na zahradě, 1975':'např. Svatba 1899 – zápis z matriky'}"></label>
     ${photo?'<label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="dwed"> Svatební fotka (ukáže se v kolečku ve stromu; označte oba)</label>':''}
     <label class="fld" ${photo?'style="display:none"':''}>Přepis (nepovinné)<textarea id="dtext" style="min-height:90px" placeholder="Co je v dokumentu napsáno…">${esc(doc?doc.text||'':'')}</textarea></label>
@@ -1397,6 +1398,12 @@ function openDocAdd(k, doc, photo){
     </div></div>
     <div class="dact"><button type="button" class="btn" id="cancel">Zrušit</button><button class="btn pri" id="dsave">Uložit</button></div>`;
   dlg.querySelector('#cancel').onclick = closeDlg;
+  let picked=null, reading=null;  // vybraný obrázek (už zmenšený a případně otočený)
+  if (!doc){
+    const show=()=>{ dlg.querySelector('#dpimg').src=picked||''; dlg.querySelector('#dprev').style.display=picked?'block':'none'; };
+    dlg.querySelector('#dfile').onchange=e=>{ const f=e.target.files[0]; picked=null; show(); reading=f?petImg(f,2600).then(d=>{ picked=d; show(); if (!d) toast(ERR.spatny_obrazek); }):null; };
+    dlg.querySelector('#drot').onclick=async e=>{ const t=e.currentTarget; if (!picked) return; t.disabled=true; try { picked=await rot90(picked); show(); } catch(er){ toast(er.message); } t.disabled=false; };
+  }
   dlg.onsubmit = async e=>{
     e.preventDefault();
     const people=[...dlg.querySelectorAll('[data-dp]:checked')].map(x=>x.dataset.dp); if (!people.length){ toast('Vyberte aspoň jednu osobu.'); return; }
@@ -1409,7 +1416,7 @@ function openDocAdd(k, doc, photo){
       if (doc){ await rpc('edit_doc',{p_sid:SID,p_id:doc.id,p_title:title,p_people:people,p_text:text}); }
       else {
         const f=dlg.querySelector('#dfile').files[0]; if (!f){ btn.disabled=false; btn.textContent='Uložit'; return; }
-        const data=await new Promise(res=>{ const img=new Image(), url=URL.createObjectURL(f); img.onload=()=>{ const r=Math.min(1,2600/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*r); c.height=Math.round(img.height*r); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg',0.86)); }; img.onerror=()=>res(null); img.src=url; });
+        await reading; const data=picked;
         if (!data) throw new Error(ERR.spatny_obrazek);
         const id=await rpc('add_doc',{p_sid:SID,p_people:people,p_title:title,p_img:data}); idbPut('d'+id, data);
         if (text) await rpc('edit_doc',{p_sid:SID,p_id:id,p_title:title,p_people:people,p_text:text});

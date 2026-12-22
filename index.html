@@ -2305,7 +2305,7 @@ async function boot(){
   if (S.sel && !ex(S.sel)) S.sel=null;
   document.body.className='t-tree';
   render();
-  if (S.tab && S.tab!=='tree') tab(S.tab);
+  tab('tree');  // aplikace se vždy otevře na stromu
   if (!booted){
     booted=true;
     if (S.sel && LAY.pos[S.sel]) centerOn(S.sel, false); else {

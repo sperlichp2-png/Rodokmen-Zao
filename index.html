@@ -443,6 +443,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
     <div id="umenu" role="menu">
       <div id="umkids"></div>
       <button data-um="pair">💻 Přihlásit počítač</button>
+      <button data-um="mail">✉️ Poslat adresu mailem</button>
       <button data-um="devices">📱 Moje přihlášená zařízení</button>
       <button data-um="me">👤 Moje karta ve stromu</button>
       <button data-um="view" id="viewbtn">📱 Mobilní zobrazení</button>
@@ -2120,6 +2121,7 @@ um.addEventListener('click', async e=>{
   if (a==='kid'){ switchToChild(b.dataset.kid); }
   if (a==='back'){ switchBack(); }
   if (a==='logout'){ if (!confirm('Odhlásit se na tomto zařízení?')) return; const list=await rpc('sessions_list',{p_sid:SID}).catch(()=>[]); const cur=(list||[]).find(x=>x.current); if (cur) await rpc('session_logout',{p_sid:SID,p_key:cur.key}).catch(()=>{}); setSid(null); location.reload(); }
+  if (a==='mail'){ location.href='mailto:?subject='+encodeURIComponent('Naše rodina – adresa aplikace')+'&body='+encodeURIComponent('Adresa aplikace Naše rodina:\n'+APP_URL+'\n\nNa počítači ji otevřete a ukázaný QR kód naskenujte telefonem, na kterém jste přihlášení.'); return; }
   if (a==='pair'){ infoDlg('Přihlásit počítač', `<p class="story">1. Na počítači otevřete adresu<br><b>${esc(APP_URL.replace(/^https?:\/\//,''))}</b></p><p class="story">2. Na obrazovce se ukáže QR kód. Naskenujte ho fotoaparátem tohoto telefonu.</p><p class="story">3. Telefon se zeptá, jestli počítač přihlásit – potvrďte. Hotovo, počítač si přihlášení zapamatuje.</p>`); }
   if (a==='devices'){ const list=await rpc('sessions_list',{p_sid:SID}).catch(er=>{ toast(er.message); return null; }); if (!list) return;
     infoDlg('Moje přihlášená zařízení', `<div class="devs">${list.map(x=>`<div><span style="font-size:20px">${/telefon/.test(x.device)?'📱':'💻'}</span><span style="flex:1">${esc(x.device||'zařízení')}${x.current?' <b>(toto)</b>':''}<small>naposledy ${new Date(x.seen).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}</small></span>${x.current?'':`<button type="button" class="btn" data-out="${x.key}">Odhlásit</button>`}</div>`).join('')}</div>`,

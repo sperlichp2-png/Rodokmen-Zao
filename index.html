@@ -269,6 +269,20 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
 .prset label.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
 .prset select,.prset input[type=text]{height:40px;border:1px solid #DDD8CC;border-radius:10px;padding:0 10px;font-size:15px;background:#fff}
 @media(max-width:700px){.prset{grid-template-columns:1fr}}
+@media screen{
+  body.pr-read #prgo{display:none}
+  body.pr-read #printv{padding:58px 0 0;background:#fff}
+  body.pr-read .book{width:auto;max-width:760px;padding:20px 18px 60px;font-size:16.5px;line-height:1.6}
+  body.pr-read .book .cover{padding:30px 0}
+  body.pr-read .book h1{font-size:30px}
+  body.pr-read .book .life,body.pr-read .book .brel,body.pr-read .book figcaption,body.pr-read .book .mem small,body.pr-read .book .lnc span,body.pr-read .book .kids,body.pr-read .book .lines p{font-size:13.5px!important}
+  body.pr-read .book .prepis{font-size:14px;line-height:1.55}
+  body.pr-read .book figure img{max-height:none}
+  body.pr-read .book .cover p{font-size:16px}
+  body.pr-read .book .lnc .g{width:74px;font-size:10px}
+  body.pr-read .book .lnc b{font-size:15px}
+  body.pr-read .book .arr{margin-left:40px}
+}
 @media print{
   html.pr-on,body.pr-on{width:auto!important;height:auto!important;overflow:visible!important}
   body.pr-on > *:not(#printv){display:none!important}
@@ -416,6 +430,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
       <button class="btn" id="zin" aria-label="Přiblížit">+</button>
       <button class="btn" id="fit">Celý strom</button>
       <button class="btn" id="mebtn">📍 Já</button>
+      <button class="btn" id="bookbtn">📖 Kniha</button>
       <button class="btn" id="expbtn">⬇ Export</button>
     </div>
   </div>
@@ -1348,7 +1363,7 @@ async function buildBook(o){
       h+=`<figure><img src="${docImgs[d.id]}" alt=""><figcaption>${esc(d.title||'Dokument')}${(d.p||[]).length>1?` · týká se: ${names(d.p)}`:''}</figcaption>${o.prepis&&d.text?`<div class="prepis">${esc(d.text)}</div>`:''}${zletNote(d)?`<div class="prepis">💡 ${zletNote(d)}</div>`:''}</figure>`; } }
     return h+'</article>'; };
   const today=new Date().toLocaleDateString('cs-CZ',{day:'numeric',month:'long',year:'numeric'});
-  return `<div class="book"><div class="cover"><h1>${esc(o.btitle||'Naše rodina')}</h1><p>Kniha příběhů, zápisů z matrik a vzpomínek</p><p style="margin-top:14mm">${ks.length} osob · vytištěno ${today}</p></div>
+  return `<div class="book"><div class="cover"><h1>${esc(o.btitle||'Naše rodina')}</h1><p>Kniha příběhů, zápisů z matrik a vzpomínek</p><p style="margin-top:14mm">${ks.length} osob · stav k ${today}</p></div>
     <div class="toc"><h2>Obsah</h2>${chs.map(c=>`<p style="margin:3mm 0 1mm"><b>${esc(c.g)}</b></p><ul>${c.ks.map(k=>`<li>${esc(P()[k].n)}${yr(P()[k].b)?` (${yr(P()[k].b)})`:''}</li>`).join('')}</ul>`).join('')}${o.lines?'<p style="margin:3mm 0 1mm"><b>Přímé linie</b> – zjednodušený rodokmen po rodech (hned za obsahem)</p>':''}</div>
     ${o.lines?(()=>{ const roots=S.root.filter(ex), LS=directLines(roots); return LS.length?`<div class="lines"><h2 class="ch" style="break-before:auto;page-break-before:auto">Přímé linie – zjednodušený rodokmen</h2><p style="font:9.5pt Inter,system-ui,sans-serif;color:#4A5450;margin:0 0 5mm">Každá linie vede od nejstaršího známého předka rovnou dolů až k ${roots.map(k=>esc(P()[k].n)).join(' a ')}. Zeleně orámovaný je člověk, přes kterého se rod do naší rodiny dostal.</p>${LS.map(L=>lineHtml(L,o.photos,roots.length>1)).join('')}</div>`:''; })():''}
     ${chs.map(c=>`<h2 class="ch">${esc(c.g)}</h2>${c.ks.map(art).join('')}`).join('')}</div>`;
@@ -1361,7 +1376,7 @@ function prOpen(title, pageCss, zoomFit, pageW){
   document.body.classList.add('pr-prev','pr-on'); document.documentElement.classList.add('pr-on');
   const z=pv.querySelector('.prz'); if (z && zoomFit){ const w=(z.firstElementChild&&z.firstElementChild.scrollWidth)||z.scrollWidth||1; const sc=Math.min(1,(pv.clientWidth-40)/w); z.style.transform=`scale(${sc})`; }
 }
-function prClose(){ document.body.classList.remove('pr-prev','pr-on'); document.documentElement.classList.remove('pr-on'); document.getElementById('printv').innerHTML=''; }
+function prClose(){ document.body.classList.remove('pr-prev','pr-on','pr-read'); document.documentElement.classList.remove('pr-on'); document.getElementById('printv').innerHTML=''; }
 document.getElementById('prclose').onclick=prClose;
 document.getElementById('prgo').onclick=()=>window.print();
 async function ensureAllPhotos(ids){
@@ -1447,11 +1462,20 @@ async function exportTree(){
   const pv=document.getElementById('printv'); pv.innerHTML=`<div class="prz">${r.html}</div>`;
   await waitImages(pv); prOpen('Celý rodokmen – uložte jako PDF', `size:A4 ${r.L.land?'landscape':'portrait'};margin:0`, true, r.L.pw);
 }
-async function exportBook(){
+async function exportBook(read){
   const o={who:'story',mem:true,docs:true,prepis:true,photos:true,lines:true,btitle:'Naše rodina'};
   await ensureAllPhotos(bookPeople(o));
   const pv=document.getElementById('printv'); pv.innerHTML=`<div class="prz">${await buildBook(o)}</div>`;
-  await waitImages(pv); prOpen('Kniha příběhů – uložte jako PDF', 'size:A4 portrait;margin:14mm 0', true, 210);
+  await waitImages(pv);
+  document.body.classList.toggle('pr-read', !!read);
+  prOpen(read?'Kniha příběhů':'Kniha příběhů – uložte jako PDF', 'size:A4 portrait;margin:14mm 0', !read, 210);
+  pv.scrollTop=0;
+}
+/* čtení knihy přímo v aplikaci, bez tisku */
+let bookBusy=false;
+async function readBook(){
+  if (bookBusy) return; bookBusy=true; toast('Otevírám knihu…');
+  try { await exportBook(true); document.getElementById('toast').style.display='none'; } catch(er){ toast(er.message); } finally { bookBusy=false; }
 }
 function openExport(){
   const dlg=document.getElementById('dlg'), bg=document.getElementById('dlgbg');
@@ -1471,6 +1495,7 @@ function openExport(){
   bg.style.display='flex';
 }
 document.getElementById('expbtn').onclick=openExport;
+document.getElementById('bookbtn').onclick=readBook;
 
 /* ---------- záložky ---------- */
 function tab(t){
@@ -1870,7 +1895,7 @@ function renderMobile(){
   while (true){ const next=[...new Set(gen.flatMap(parentsOf))]; if (!next.length || lvl>12) break; lvl++;
     anc+=`<div class="gen"><div class="lbl">${GL[lvl]||(lvl+'. generace')}</div><div class="cards">${next.map(mcard).join('')}</div></div>`; gen=next; }
   box.innerHTML = `
-    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button><button class="btn" data-mexp>⬇ Export</button>${sperLink(f)?`<button class="btn" data-msper>🌳 ${S.sper?'Skrýt':'Ukázat'} rod Šperlichů</button>`:''}</div>
+    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button><button class="btn" data-mbook>📖 Kniha</button><button class="btn" data-mexp>⬇ Export</button>${sperLink(f)?`<button class="btn" data-msper>🌳 ${S.sper?'Skrýt':'Ukázat'} rod Šperlichů</button>`:''}</div>
     ${par.length?`<div class="msec">Rodiče</div><div class="mgrid">${par.map(mcard).join('')}</div><div class="marrow">↓</div>`:''}
     <div class="mfocus" data-mopen="${f}">${`<span class="av" style="${ph?`background-image:url(${ph})`:`background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`}">${ph?'':esc(initials(p.n))}</span>`}
       <div style="min-width:0;flex:1"><h2 class="serif" style="margin:0">${esc(p.n)}</h2><div class="meta">${esc(sub(f))}</div><div class="meta" style="color:#2D6A55;font-weight:600;margin-top:4px">Klepněte pro detail ›</div></div>
@@ -1884,7 +1909,8 @@ function renderMobile(){
 }
 document.getElementById('mview').addEventListener('click', e=>{
   const wp=e.target.closest('.wph'); if (wp){ openViewer(+wp.dataset.wdoc); return; }
-  const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd],[data-msper],[data-mexp]'); if (!b) return;
+  const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd],[data-msper],[data-mexp],[data-mbook]'); if (!b) return;
+  if (b.hasAttribute('data-mbook')){ readBook(); return; }
   if (b.hasAttribute('data-mexp')){ openExport(); return; }
   if (b.hasAttribute('data-msper')){ S.sper=!S.sper; if (!ex(S.mfocus)) S.mfocus='ps1'; if (S.root.some(r=>!ex(r))) S.root=DEFAULT_ROOT.slice(); render(); renderMobile(); return; }
   if (b.dataset.mf){ S.mfocus=b.dataset.mf; save(); renderMobile(); document.getElementById('mview').scrollTop=0; return; }

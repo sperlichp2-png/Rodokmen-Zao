@@ -433,6 +433,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
       <button class="btn" id="zin" aria-label="Přiblížit">+</button>
       <button class="btn" id="fit">Celý strom</button>
       <button class="btn" id="mebtn">📍 Já</button>
+      <button class="btn" id="annibtn">💍 Výročí</button>
       <button class="btn" id="bookbtn">📖 Kniha</button>
       <button class="btn" id="expbtn">⬇ Export</button>
     </div>
@@ -957,6 +958,7 @@ function renderPanel(){
         <button data-add="sibling">${ICON.sibling}Sourozence</button>
       </div>
     </div>` : ''}
+    ${wedSection(k)}
     ${petsOf(k).length||canWrite()?`<div class="sec"><h3>Mazlíčci</h3>
       ${petsOf(k).map((x,i)=>{ const ph=petPhoto(k,x); return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">${ph?`<button type="button" class="doc" data-doc="${ph.id}" style="width:52px;height:52px;flex:none;padding:0;overflow:hidden"><img data-docimg="${ph.id}" alt="" style="width:100%;height:100%;object-fit:cover;margin:0"></button>`:`<span style="width:52px;text-align:center;font-size:28px;flex:none">${PETK[x.k]||'🐾'}</span>`}<span style="min-width:0;flex:1"><b>${esc(x.n)}</b><br><small>${esc([x.k==='jiný'?'mazlíček':x.k, petLife(x)].filter(Boolean).join(' · '))}</small></span>${canWrite()?`<button type="button" class="btn" style="font-size:12px;padding:4px 10px;flex:none" data-petdel="${i}">smazat</button>`:''}</div>`; }).join('')}
       ${canWrite()?'<button type="button" class="btn" id="petadd">🐾 Přidat mazlíčka</button>':''}
@@ -994,6 +996,7 @@ document.getElementById('pn').addEventListener('click', e=>{
   if (t.id==='sper'){ toggleSper(S.sel); return; }
   if (t.dataset.doc){ openViewer(+t.dataset.doc); return; }
   if (t.id==='docadd'){ openDocAdd(S.sel); return; }
+  if (t.dataset.wedit){ openWed(S.sel, t.dataset.wedit); return; }
   if (t.id==='petadd'){ openPetAdd(S.sel); return; }
   if (t.dataset.petdel){ const k=S.sel, i=+t.dataset.petdel; if (!confirm('Smazat mazlíčka '+petsOf(k)[i].n+'?')) return; commit(()=>{ const a=petsOf(k).filter((_,j)=>j!==i); if (a.length) P()[k].pets=a; else delete P()[k].pets; }).then(()=>{ render(); toast('Smazáno.'); }).catch(()=>{}); return; }
   if (t.id==='photoadd'){ openDocAdd(S.sel, null, true); return; }
@@ -1235,6 +1238,51 @@ function docPeopleChoices(k, pre){
   return [...new Set(near)].filter(x=>P()[x]);
 }
 const petImg = (f,max) => new Promise(res=>{ const img=new Image(), url=URL.createObjectURL(f); img.onload=()=>{ const r=Math.min(1,max/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*r); c.height=Math.round(img.height*r); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg',0.86)); }; img.onerror=()=>res(null); img.src=url; });
+/* ---------- svatby a výročí ---------- */
+const ANNI = {1:'papírová',5:'dřevěná',10:'cínová',15:'křišťálová',20:'porcelánová',25:'stříbrná',30:'perlová',35:'korálová',40:'rubínová',45:'safírová',50:'zlatá',55:'smaragdová',60:'diamantová'};
+const wedDate = (a,b) => ((P()[a]||{}).wed||{})[b] || ((P()[b]||{}).wed||{})[a] || '';
+const roky = n => n===1?'rok':n>=2&&n<=4?'roky':'let';
+const dni = n => n===1?'den':n>=2&&n<=4?'dny':'dní';
+function nextAnni(date){
+  const m=/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/.exec(date||''); if (!m) return null;
+  const now=new Date(); now.setHours(0,0,0,0);
+  let y=now.getFullYear(), t=new Date(y, m[2]-1, +m[1]); if (t<now) t=new Date(++y, m[2]-1, +m[1]);
+  if (y<=+m[3]) return null;
+  return {n:y-+m[3], days:Math.round((t-now)/864e5), date:`${+m[1]}. ${+m[2]}.`};
+}
+function anniText(a){ return `${a.days===0?'Dnes':a.days===1?'Zítra':`Za ${a.days} ${dni(a.days)}`} (${a.date}) to bude ${a.n} ${roky(a.n)}${ANNI[a.n]?` – ${ANNI[a.n]} svatba`:''}`; }
+function wedSection(k){
+  const ps=partnersOf(k).filter(ex); if (!ps.length) return '';
+  return `<div class="sec"><h3>Manželství</h3>${ps.map(x=>{ const d=wedDate(k,x), a=living(k)&&living(x)?nextAnni(d):null;
+    return `<div style="margin-bottom:10px"><b>💍 ${esc(short(x))}</b>${d?`<br>Sňatek: ${esc(d)}`:''}${a?`<br><small>${anniText(a)}</small>`:''}${canWrite()?`<div style="margin-top:6px"><button type="button" class="btn" style="font-size:13px" data-wedit="${x}">${d?'Upravit datum':'Doplnit datum sňatku'}</button></div>`:''}</div>`; }).join('')}</div>`;
+}
+function openWed(a,b){
+  dlg.innerHTML = `
+    <div><h4 class="serif">Datum sňatku</h4><div class="sub">${esc(P()[a].n)} a ${esc(P()[b].n)}</div></div>
+    <label class="fld">Datum<input id="wdate" value="${esc(wedDate(a,b))}" placeholder="např. 14. 6. 2019 nebo jen 2019" maxlength="20"></label>
+    <div class="dact"><button type="button" class="btn" id="cancel">Zrušit</button><button class="btn pri" id="wsave">Uložit</button></div>`;
+  dlg.querySelector('#cancel').onclick = closeDlg;
+  dlg.onsubmit = async e=>{
+    e.preventDefault();
+    let v=dlg.querySelector('#wdate').value.trim();
+    const m=/^(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})$/.exec(v);
+    if (m){ const t=new Date(+m[3], m[2]-1, +m[1]); if (t.getMonth()!==m[2]-1 || t>new Date()){ toast('Takové datum nejde.'); return; } v=`${+m[1]}. ${+m[2]}. ${m[3]}`; }
+    else if (v && !/^\d{4}$/.test(v)){ toast('Napište datum jako 14. 6. 2019, nebo jen rok.'); return; }
+    const set=(x,y,val)=>{ const w={...(P()[x].wed||{})}; if (val) w[y]=val; else delete w[y]; if (Object.keys(w).length) P()[x].wed=w; else delete P()[x].wed; };
+    try { await commit(()=>{ set(a,b,v); set(b,a,v); }); closeDlg(); render(); toast('Uloženo. 💍'); } catch(er){}
+  };
+  bg.style.display='flex';
+}
+function openAnni(){
+  const seen=new Set(), l=[];
+  for (const a in P()) for (const b of partnersOf(a)){ const key=[a,b].sort().join('+'); if (seen.has(key)||!ex(a)||!ex(b)) continue; seen.add(key);
+    const d=wedDate(a,b); if (!d) continue; const n=living(a)&&living(b)?nextAnni(d):null; l.push({a,b,d,n}); }
+  l.sort((x,y)=>(x.n?x.n.days:999)-(y.n?y.n.days:999));
+  dlg.innerHTML = `<div><h4 class="serif">💍 Svatby a výročí</h4><div class="sub">Nejbližší výročí jsou nahoře.</div></div>
+    <div style="display:flex;flex-direction:column;gap:10px;max-height:55vh;overflow:auto">${l.length?l.map(x=>`<div><b>${esc(short(x.a))} a ${esc(short(x.b))}</b><br><small>Sňatek: ${esc(x.d)}</small>${x.n?`<br>${anniText(x.n)}`:''}</div>`).join(''):'<div>Zatím není zadané žádné datum. Klepněte na člověka a v části Manželství dejte „Doplnit datum sňatku“.</div>'}</div>
+    <div class="dact"><button type="button" class="btn pri" id="cancel">Zavřít</button></div>`;
+  dlg.querySelector('#cancel').onclick = closeDlg; dlg.onsubmit = e=>e.preventDefault(); bg.style.display='flex';
+}
 function openPetAdd(k){
   dlg.innerHTML = `
     <div><h4 class="serif">Přidat mazlíčka</h4><div class="sub">Patří k: ${esc(P()[k].n)}</div></div>
@@ -1414,7 +1462,7 @@ async function buildBook(o){
     const mem=o.mem?D.memories.filter(m=>m.p===k):[];
     const docs=o.docs?docsOf(k).filter(d=>docImgs[d.id]):[];
     let h=`<article class="${(p.facts||[]).join('').length+mem.map(m=>m.text).join('').length>2500||docs.length?'long':''}"><div class="hd">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div><h3>${esc(p.n)}</h3>${life?`<div class="life">${life}</div>`:''}</div></div>
-      <div class="brel">Rodiče: ${names(parentsOf(k))} · Partner: ${names(partnersOf(k))} · Děti: ${names(childrenOf(k))}</div>`;
+      <div class="brel">Rodiče: ${names(parentsOf(k))} · Partner: ${names(partnersOf(k))} · Děti: ${names(childrenOf(k))}${partnersOf(k).filter(x=>ex(x)&&wedDate(k,x)).map(x=>`<br>Sňatek: ${esc(wedDate(k,x))} (${names([x])})`).join('')}</div>`;
     if (p.story) h+=`<h4>Příběh</h4><p style="margin:0">${esc(p.story)}</p>`;
     if (factsOf(p).length) h+=`<h4>${p.c==='o'?'Co víme z matrik':'Co víme'}</h4><ul>${factsOf(p).map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
     if (petsOf(k).length) h+=`<h4>Mazlíčci</h4><ul>${petsOf(k).map(x=>`<li>${PETK[x.k]||'🐾'} ${esc(x.n)}${petLife(x)?' ('+esc(petLife(x))+')':''}</li>`).join('')}</ul>`;
@@ -1558,6 +1606,7 @@ function openExport(){
 }
 document.getElementById('expbtn').onclick=openExport;
 document.getElementById('bookbtn').onclick=readBook;
+document.getElementById('annibtn').onclick=openAnni;
 
 /* ---------- záložky ---------- */
 function tab(t){
@@ -1757,8 +1806,8 @@ function toast(msg, act, fn){
 window.addEventListener('resize', ()=>{});
 
 /* ---------- přihlášení a start ---------- */
-const FIELD = {n:'Jméno', maiden:'Rozená', b:'Narození', bp:'Místo narození', d:'Úmrtí', occ:'Povolání', alive:'Žije', sex:'Pohlaví', pets:'Mazlíčci'};
-const fmtv = v => v===null||v===undefined||v==='' ? '—' : v===true ? 'ano' : v===false ? 'ne' : Array.isArray(v) ? (v.map(x=>x&&x.n||x).join(', ')||'—') : String(v);
+const FIELD = {n:'Jméno', maiden:'Rozená', b:'Narození', bp:'Místo narození', d:'Úmrtí', occ:'Povolání', alive:'Žije', sex:'Pohlaví', pets:'Mazlíčci', wed:'Datum sňatku'};
+const fmtv = v => v===null||v===undefined||v==='' ? '—' : v===true ? 'ano' : v===false ? 'ne' : Array.isArray(v) ? (v.map(x=>x&&x.n||x).join(', ')||'—') : typeof v==='object' ? (Object.values(v).join(', ')||'—') : String(v);
 const DEVICE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'telefon' : 'počítač';
 let pairTimer=null;
 function showLogin(msg){
@@ -1957,7 +2006,7 @@ function renderMobile(){
   while (true){ const next=[...new Set(gen.flatMap(parentsOf))]; if (!next.length || lvl>12) break; lvl++;
     anc+=`<div class="gen"><div class="lbl">${GL[lvl]||(lvl+'. generace')}</div><div class="cards">${next.map(mcard).join('')}</div></div>`; gen=next; }
   box.innerHTML = `
-    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button><button class="btn" data-mbook>📖 Kniha</button><button class="btn" data-mexp>⬇ Export</button>${sperLink(f)?`<button class="btn" data-msper>🌳 ${S.sper?'Skrýt':'Ukázat'} rod Šperlichů</button>`:''}</div>
+    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button><button class="btn" data-manni>💍 Výročí</button><button class="btn" data-mbook>📖 Kniha</button><button class="btn" data-mexp>⬇ Export</button>${sperLink(f)?`<button class="btn" data-msper>🌳 ${S.sper?'Skrýt':'Ukázat'} rod Šperlichů</button>`:''}</div>
     ${par.length?`<div class="msec">Rodiče</div><div class="mgrid">${par.map(mcard).join('')}</div><div class="marrow">↓</div>`:''}
     <div class="mfocus" data-mopen="${f}">${`<span class="av" style="${ph?`background-image:url(${ph})`:`background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`}">${ph?'':esc(initials(p.n))}</span>`}
       <div style="min-width:0;flex:1"><h2 class="serif" style="margin:0">${esc(p.n)}</h2><div class="meta">${esc(sub(f))}</div><div class="meta" style="color:#2D6A55;font-weight:600;margin-top:4px">Klepněte pro detail ›</div></div>
@@ -1971,7 +2020,8 @@ function renderMobile(){
 }
 document.getElementById('mview').addEventListener('click', e=>{
   const wp=e.target.closest('.wph'); if (wp){ openViewer(+wp.dataset.wdoc); return; }
-  const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd],[data-msper],[data-mexp],[data-mbook]'); if (!b) return;
+  const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd],[data-msper],[data-mexp],[data-mbook],[data-manni]'); if (!b) return;
+  if (b.hasAttribute('data-manni')){ openAnni(); return; }
   if (b.hasAttribute('data-mbook')){ readBook(); return; }
   if (b.hasAttribute('data-mexp')){ openExport(); return; }
   if (b.hasAttribute('data-msper')){ S.sper=!S.sper; if (!ex(S.mfocus)) S.mfocus='ps1'; if (S.root.some(r=>!ex(r))) S.root=DEFAULT_ROOT.slice(); render(); renderMobile(); return; }

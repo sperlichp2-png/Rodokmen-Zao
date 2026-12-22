@@ -2167,7 +2167,7 @@ async function diaList(){
   catch(e){ el.innerHTML=`<div class="dia"><h2 class="serif">Rodinný deník</h2><p>${esc(diaErr(e))}</p></div>`; return; }
   if (DIA.mode!=='list') return;
   el.innerHTML=`<div class="dia"><div class="diahead"><h2 class="serif">Rodinný deník</h2>${canWrite()?'<button type="button" class="btn pri" data-dia="new">✍️ Nový příběh</button>':''}</div>
-    ${DIA.list.length?DIA.list.map(s=>`<button type="button" class="diacard" data-dia="open" data-id="${s.id}">${okImg(s.thumb)?`<img src="${s.thumb}" alt="">`:''}<span class="in"><b class="serif">${esc(s.title)}</b><small>${diaDate(s.t)}${diaWho(s.who)?' · '+esc(diaWho(s.who)):''}</small><span>${esc((s.x||'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim())}</span></span></button>`).join(''):'<p>Zatím tu nic není. Napište první příběh – z dovolené, z oslavy nebo vzpomínku na babičku.</p>'}</div>`;
+    ${DIA.list.length?DIA.list.map(s=>`<button type="button" class="diacard" data-dia="open" data-id="${s.id}">${okImg(s.thumb)?`<img src="${s.thumb}" alt="">`:''}<span class="in"><b class="serif">${esc(s.title)}</b><small>${diaDate(s.t)}${diaWho(s.who)?' · '+esc(diaWho(s.who)):''}</small><span>${esc((s.x||'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim())}</span></span></button>`).join(''):'<p>Tady bude ožívat náš rodinný příběh. Napište ten první – z dovolené, z oslavy nebo o tom, jak je nám dobře u babičky. 💛</p>'}</div>`;
 }
 async function diaOpen(id){
   try { DIA.story = await rpc('get_story',{p_sid:SID,p_id:id}); } catch(e){ toast(diaErr(e)); return; }

@@ -1305,7 +1305,24 @@ function docPeopleChoices(k, pre){
   const near=[k, ...partnersOf(k), ...parentsOf(k), ...childrenOf(k), ...siblingsOf(k), ...(pre||[])];
   return [...new Set(near)].filter(x=>P()[x]);
 }
-const petImg = (f,max) => new Promise(res=>{ const img=new Image(), url=URL.createObjectURL(f); img.onload=()=>{ const r=Math.min(1,max/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*r); c.height=Math.round(img.height*r); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg',0.86)); }; img.onerror=()=>res(null); img.src=url; });
+/* zmenšení fotky: bílý podklad (průhledné PNG), kreslení bez grafické karty a kontrola, že nevyšla černá */
+async function scaleImg(f, max, q){
+  const url=URL.createObjectURL(f);
+  try {
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
+    const r=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const w=Math.max(1,Math.round(img.naturalWidth*r)), h=Math.max(1,Math.round(img.naturalHeight*r));
+    const draw=src=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true});
+      x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.imageSmoothingQuality='high'; x.drawImage(src,0,0,w,h);
+      const t=document.createElement('canvas'); t.width=t.height=16; const y=t.getContext('2d',{willReadFrequently:true}); y.drawImage(c,0,0,16,16);
+      const black=y.getImageData(0,0,16,16).data.every((v,i)=>i%4===3||v<4);
+      return {black, data:c.toDataURL('image/jpeg',q)}; };
+    let out=draw(img);
+    if (out.black && window.createImageBitmap){ const bm=await createImageBitmap(f,{resizeWidth:w,resizeHeight:h,resizeQuality:'high'}); out=draw(bm); bm.close(); }
+    return out.black ? null : out.data;
+  } catch(e){ return null; } finally { URL.revokeObjectURL(url); }
+}
+const petImg = (f,max) => scaleImg(f, max, 0.86);
 /* ---------- svatby a výročí ---------- */
 const ANNI = {1:'papírová',5:'dřevěná',10:'cínová',15:'křišťálová',20:'porcelánová',25:'stříbrná',30:'perlová',35:'korálová',40:'rubínová',45:'safírová',50:'zlatá',55:'smaragdová',60:'diamantová'};
 const pairDate = (f,a,b) => ((P()[a]||{})[f]||{})[b] || ((P()[b]||{})[f]||{})[a] || '';
@@ -1882,7 +1899,7 @@ ct.addEventListener('keydown', e=>{
 });
 document.getElementById('cphoto').onclick=()=>document.getElementById('cfile').click();
 document.getElementById('cfile').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; shrink(f, 900, d=>{ cimg=d; document.getElementById('catt').textContent='fotka připojena ✓'; }); };
-function shrink(f, m, cb){ const img=new Image(), url=URL.createObjectURL(f); img.onload=()=>{ const r=Math.min(1,m/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*r); c.height=Math.round(img.height*r); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); cb(c.toDataURL('image/jpeg',0.8)); }; img.src=url; }
+function shrink(f, m, cb){ scaleImg(f, m, 0.8).then(d=>d ? cb(d) : toast(ERR.spatny_obrazek)); }
 document.getElementById('cf').onsubmit = e=>{
   e.preventDefault(); let t=ct.value.trim(); if (!t && !cimg) return;
   const names=Object.keys(pendingMent).sort((a,b)=>b.length-a.length);

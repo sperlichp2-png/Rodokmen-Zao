@@ -602,6 +602,7 @@ const petsOf = k => ((P()[k]||{}).pets||[]);
 const petIcons = k => petsOf(k).slice(0,4).map(x=>PETK[x.k]||'🐾').join('')+(petsOf(k).length>4?'…':'');
 const petLife = x => [x.b?'* '+x.b:'', x.d?'† '+x.d:''].filter(Boolean).join(' ');
 const petPhoto = (k,x) => docsOf(k).find(d=>d.title==='Mazlíček – '+x.n);
+const AUTHOR = 'ps1';
 const docsOf = k => (D.docs||[]).filter(d=>(d.p||[]).includes(k));
 async function reload(){
   const d = await rpc('get_all', {p_sid: SID});
@@ -969,7 +970,7 @@ function renderPanel(){
       <div style="min-width:0">
         <span class="badge" style="color:${st[1]};background:${st[2]}"><i style="width:7px;height:7px;border-radius:50%;background:${st[1]};display:inline-block"></i>${st[0]}</span>
         <h2 class="serif">${esc(p.n)}</h2>
-        <div class="meta">${p.maiden?'roz. '+esc(p.maiden)+'<br>':''}${esc(lifeLine(p))||(dead?'':'žijící')}${p.occ?'<br>'+esc(p.occ):''}${p.res?'<br>📍 '+(dead?'Bydliště: ':'Bydlí: ')+esc(p.res):''}</div>
+        <div class="meta">${p.maiden?'roz. '+esc(p.maiden)+'<br>':''}${esc(lifeLine(p))||(dead?'':'žijící')}${p.occ?'<br>'+esc(p.occ):''}${p.res?'<br>📍 '+(dead?'Bydliště: ':'Bydlí: ')+esc(p.res):''}${k===AUTHOR?'<br>✍️ <b>Autor rodokmenu v kooperaci s Claude Code</b>':''}</div>
         ${canWrite()&&!dead?`<button type="button" class="btn" id="homeset" style="font-size:12.5px;padding:4px 10px;margin-top:6px">${p.res?'Změnit bydliště':'📍 Doplnit bydliště'}</button>`:''}
       </div>
     </div>
@@ -1532,7 +1533,7 @@ async function buildBook(o){
   if (o.docs){ const ids=[...new Set(ks.flatMap(k=>docsOf(k).map(d=>d.id)))]; for (const id of ids) docImgs[id]=await docImg(id,null); }
   const shownDocs=new Set();
   const art=k=>{ const p=P()[k], ph=o.photos?phUrl(k):'';
-    const life=[p.maiden&&!p.maiden.startsWith('?')?'roz. '+esc(p.maiden):'', p.b?'* '+esc(p.b)+(p.bp?', '+esc(p.bp):''):'', p.d?'† '+esc(p.d):'', p.occ?esc(p.occ):'', p.res&&living(k)?'bydlí: '+esc(p.res):''].filter(Boolean).join(' · ');
+    const life=[p.maiden&&!p.maiden.startsWith('?')?'roz. '+esc(p.maiden):'', p.b?'* '+esc(p.b)+(p.bp?', '+esc(p.bp):''):'', p.d?'† '+esc(p.d):'', p.occ?esc(p.occ):'', p.res&&living(k)?'bydlí: '+esc(p.res):'', k===AUTHOR?'autor rodokmenu v kooperaci s Claude Code':''].filter(Boolean).join(' · ');
     const mem=o.mem?D.memories.filter(m=>m.p===k):[];
     const docs=o.docs?docsOf(k).filter(d=>docImgs[d.id]):[];
     let h=`<article class="${(p.facts||[]).join('').length+mem.map(m=>m.text).join('').length>2500||docs.length?'long':''}"><div class="hd">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div><h3>${esc(p.n)}</h3>${life?`<div class="life">${life}</div>`:''}</div></div>

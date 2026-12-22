@@ -80,7 +80,8 @@ aside{width:390px;flex:none;background:#fff;border-left:1px solid var(--line);ov
 .pn{padding:22px 24px 30px;display:flex;flex-direction:column;gap:18px}
 .phead{display:flex;gap:14px;align-items:center}
 .bigav{width:76px;height:76px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;background-size:cover;background-position:center;position:relative;cursor:pointer;border:none}
-.bigav .cam{position:absolute;right:-2px;bottom:-2px;width:28px;height:28px;border-radius:50%;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+.avbox{position:relative;flex:none;margin:0 6px 6px 0}
+.avbox .cam{padding:0;cursor:pointer;position:absolute;right:-11px;bottom:-9px;width:28px;height:28px;border-radius:50%;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
 h2{margin:0;font-size:25px;font-weight:600;line-height:1.15}
 .meta{font-size:13.5px;color:var(--mut2);margin-top:3px;line-height:1.45}
 .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:10px;padding:3px 9px;margin-bottom:5px}
@@ -921,7 +922,7 @@ function renderPanel(){
   const isRoot = S.root.includes(k);
   pn.innerHTML = `
     <div class="phead">
-      <button class="bigav" id="photo" style="${av}${canPhoto?'':';cursor:default'}" title="${canPhoto?'Změnit profilovou fotku':''}" ${canPhoto?'':'disabled'}>${ph?'':esc(initials(p.n))}<span class="cam" style="${canPhoto?'':'display:none'}"><svg width="14" height="14" viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="9.5" rx="2" fill="none" stroke="#1E2422" stroke-width="1.4"/><circle cx="8" cy="8.7" r="2.6" fill="none" stroke="#1E2422" stroke-width="1.4"/><path d="M5.5 4l1-2h3l1 2" fill="none" stroke="#1E2422" stroke-width="1.4"/></svg></span></button>
+      <div class="avbox"><button type="button" class="bigav" id="${ph?'phview':'photo'}" style="${av}${ph||canPhoto?'':';cursor:default'}" title="${ph?'Zobrazit fotku':canPhoto?'Přidat profilovou fotku':''}" ${ph||canPhoto?'':'disabled'}>${ph?'':esc(initials(p.n))}</button>${canPhoto?`<button type="button" class="cam" id="photo${ph?'':'2'}" title="${ph?'Změnit fotku':'Přidat fotku'}" aria-label="${ph?'Změnit fotku':'Přidat fotku'}"><svg width="14" height="14" viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="9.5" rx="2" fill="none" stroke="#1E2422" stroke-width="1.4"/><circle cx="8" cy="8.7" r="2.6" fill="none" stroke="#1E2422" stroke-width="1.4"/><path d="M5.5 4l1-2h3l1 2" fill="none" stroke="#1E2422" stroke-width="1.4"/></svg></button>`:''}</div>
       <div style="min-width:0">
         <span class="badge" style="color:${st[1]};background:${st[2]}"><i style="width:7px;height:7px;border-radius:50%;background:${st[1]};display:inline-block"></i>${st[0]}</span>
         <h2 class="serif">${esc(p.n)}</h2>
@@ -1011,7 +1012,8 @@ document.getElementById('pn').addEventListener('click', e=>{
     rpc('reject',{p_sid:SID,p_id:S.sel}).then(reload).then(()=>{ if (!ex(S.sel)) S.sel=null; if (!S.root.every(ex)) S.root=DEFAULT_ROOT.slice(); render(); toast('Zamítnuto.'); }).catch(e=>toast(e.message)); return; }
   if (t.id==='renew'){ const k=S.sel; if (!confirm(`Vytvořit pro ${short(k)} nový QR kód? Starý přestane platit a ${short(k)} se bude muset přihlásit znovu.`)) return;
     rpc('token_renew',{p_sid:SID,p_person:k}).then(t=>{ TOK[k]=t; S.qsel=S.qsel||{}; toast('Nový kód je připravený ve Správě → QR kódy.'); }).catch(e=>toast(e.message)); return; }
-  if (t.id==='photo'){ document.getElementById('file').click(); return; }
+  if (t.id==='phview'){ openPhoto(S.sel); return; }
+  if (t.id==='photo2'||t.id==='photo'){ document.getElementById('file').click(); return; }
   if (t.id==='edit'){ openEdit(S.sel); return; }
   if (t.id==='reroot'){ setRootAround(S.sel); save(); render(); centerOn(S.sel); return; }
   if (t.id==='del'){ removePerson(S.sel); return; }
@@ -1190,6 +1192,13 @@ async function openViewer(id){
   document.getElementById('vtxt').style.display=d.text?'':'none';
   vimg.removeAttribute('src'); viewer.style.display='flex';
   vimg.onload=vFit; const src=await docImg(id); if (src) vimg.src=src; else toast('Dokument se nepodařilo načíst.');
+}
+function openPhoto(k){
+  const src=phUrl(k); if (!src) return; V.id=null;
+  document.getElementById('vtitle').textContent=P()[k].n;
+  document.getElementById('vfoot').innerHTML='';
+  document.getElementById('vtext').style.display='none'; document.getElementById('vtxt').style.display='none';
+  vimg.removeAttribute('src'); viewer.style.display='flex'; vimg.onload=vFit; vimg.src=src;
 }
 function closeViewer(){ viewer.style.display='none'; V.id=null; }
 document.getElementById('vclose').onclick=closeViewer;

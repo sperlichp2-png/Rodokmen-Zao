@@ -416,6 +416,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
       <button class="btn" id="zin" aria-label="Přiblížit">+</button>
       <button class="btn" id="fit">Celý strom</button>
       <button class="btn" id="mebtn">📍 Já</button>
+      <button class="btn" id="expbtn">⬇ Export</button>
     </div>
   </div>
   <div id="mview" aria-label="Rodokmen – mobilní zobrazení"></div>
@@ -542,7 +543,7 @@ const WPH={};
 const wedPhoto=(a,b)=>(D.docs||[]).find(d=>/^Svatební fot/i.test(d.title||'')&&(d.p||[]).includes(a)&&(d.p||[]).includes(b));
 function fillWed(root){ root.querySelectorAll('.wph[data-wdoc]').forEach(async el=>{ const id=+el.dataset.wdoc, src=WPH[id]||await docImg(id); if (src){ WPH[id]=src; el.style.backgroundImage=`url(${src})`; } }); }
 /* interní poznámky z přípravy dat se rodině neukazují */
-const factsOf = p => (p.facts||[]).filter(f=>!/^Žijící osoba – při sdílení/.test(f));
+const factsOf = p => (p.facts||[]).filter(f=>!/^Žijící osoba – při sdílení/.test(f)).map(f=>f.replace(/\s*\(rodinná tradice\)/gi,''));
 const docsOf = k => (D.docs||[]).filter(d=>(d.p||[]).includes(k));
 async function reload(){
   const d = await rpc('get_all', {p_sid: SID});
@@ -1416,6 +1417,61 @@ function renderPrintAdmin(){
     } catch(er){ toast(er.message); } finally { b.disabled=false; b.textContent='Náhled a tisk knihy'; } };
 }
 
+/* ---------- export pro celou rodinu: strom, kniha, GEDCOM ---------- */
+function gedDate(t){ t=String(t||'').trim(); const M=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  let m=t.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/); if (m && M[m[2]-1]) return `${+m[1]} ${M[m[2]-1]} ${m[3]}`;
+  const y=(t.match(/\d{4}/)||[])[0]; if (!y) return ''; return (/^asi/i.test(t)?'ABT ':/^před/i.test(t)?'BEF ':/^po /i.test(t)?'AFT ':'')+y; }
+function gedcom(){
+  const P_=P(), ids=Object.keys(P_).filter(k=>ex(k)||(!S.sper&&isSper(k)&&P_[k])).filter(k=>!P_[k].pending);
+  const has=new Set(ids), X=Object.fromEntries(ids.map((k,i)=>[k,`@I${i+1}@`])), fams=new Map(), sex={};
+  const fam=(a,b)=>{ const key=[a||'',b||''].sort().join('|'); if (!fams.has(key)) fams.set(key,{a,b,ch:[]}); return fams.get(key); };
+  for (const k of ids){ const p=P_[k], f=has.has(p.f)?p.f:null, m=has.has(p.m)?p.m:null; if (f) sex[f]='M'; if (m) sex[m]='F'; if (f||m) fam(f,m).ch.push(k); }
+  for (const k of ids) for (const s2 of (P_[k].sp||[])) if (has.has(s2)) fam(k,s2);
+  const one=t=>String(t).replace(/\s+/g,' ').trim();
+  const F=[...fams.values()].map((f,i)=>{ let h=f.a, w=f.b; if (sex[h]==='F'||sex[w]==='M') [h,w]=[w,h]; return {...f,h,w,x:`@F${i+1}@`}; });
+  const L=['0 HEAD','1 SOUR NASE-RODINA','1 GEDC','2 VERS 5.5.1','2 FORM LINEAGE-LINKED','1 CHAR UTF-8','1 SUBM @S1@','0 @S1@ SUBM','1 NAME Nase rodina'];
+  for (const k of ids){ const p=P_[k], n=one(p.n.replace(/\(.*?\)/g,'').replace(/,.*$/,'')).split(' '), sur=n.length>1?n.pop():'';
+    L.push(`0 ${X[k]} INDI`, `1 NAME ${n.join(' ')} /${sur}/`);
+    if (p.maiden && !p.maiden.startsWith('?')) L.push(`1 NOTE roz. ${one(p.maiden)}`);
+    if (sex[k]) L.push(`1 SEX ${sex[k]}`);
+    for (const [tag,d,pl] of [['BIRT',p.b,p.bp],['DEAT',p.d,'']]) if (d||pl){ L.push(`1 ${tag}`); if (gedDate(d)) L.push(`2 DATE ${gedDate(d)}`); if (pl) L.push(`2 PLAC ${one(pl)}`); }
+    if (p.occ) L.push(`1 OCCU ${one(p.occ).slice(0,90)}`);
+    for (const f of F){ if (f.h===k||f.w===k) L.push(`1 FAMS ${f.x}`); if (f.ch.includes(k)) L.push(`1 FAMC ${f.x}`); } }
+  for (const f of F){ L.push(`0 ${f.x} FAM`); if (f.h) L.push(`1 HUSB ${X[f.h]}`); if (f.w) L.push(`1 WIFE ${X[f.w]}`); for (const c of f.ch) L.push(`1 CHIL ${X[c]}`); }
+  L.push('0 TRLR'); return L.join('\r\n')+'\r\n';
+}
+async function exportTree(){
+  await ensureAllPhotos(LAY.nodes.map(n=>n.id));
+  const orient=LAY.W>LAY.H?'land':'port';
+  const r=buildTreeSheets({cols:1,rows:'1',orient,photos:true,title:'Rodokmen naší rodiny'});
+  const pv=document.getElementById('printv'); pv.innerHTML=`<div class="prz">${r.html}</div>`;
+  await waitImages(pv); prOpen('Celý rodokmen – uložte jako PDF', `size:A4 ${r.L.land?'landscape':'portrait'};margin:0`, true, r.L.pw);
+}
+async function exportBook(){
+  const o={who:'story',mem:true,docs:true,prepis:true,photos:true,lines:true,btitle:'Naše rodina'};
+  await ensureAllPhotos(bookPeople(o));
+  const pv=document.getElementById('printv'); pv.innerHTML=`<div class="prz">${await buildBook(o)}</div>`;
+  await waitImages(pv); prOpen('Kniha příběhů – uložte jako PDF', 'size:A4 portrait;margin:14mm 0', true, 210);
+}
+function openExport(){
+  const dlg=document.getElementById('dlg'), bg=document.getElementById('dlgbg');
+  dlg.onsubmit=e=>e.preventDefault();
+  dlg.innerHTML=`<h3 class="serif" style="margin:0 0 6px">⬇ Export rodokmenu</h3>
+    <p class="meta" style="margin:0 0 12px">U stromu a knihy se otevře náhled. Klepněte na Tisk a zvolte <b>Uložit jako PDF</b>.</p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button type="button" class="btn pri" data-ex="tree">🌳 Celý rodokmen (PDF)</button>
+      <button type="button" class="btn pri" data-ex="book">📖 Kniha příběhů (PDF)</button>
+      <button type="button" class="btn" data-ex="ged">💾 Data pro rodokmenové programy (GEDCOM)</button>
+      <button type="button" class="btn" data-ex="">Zavřít</button></div>`;
+  dlg.querySelectorAll('[data-ex]').forEach(b=>b.onclick=async()=>{ const w=b.dataset.ex;
+    if (w==='ged'){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([gedcom()],{type:'text/plain;charset=utf-8'})); a.download='rodokmen.ged'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); closeDlg(); return; }
+    if (!w){ closeDlg(); return; }
+    b.disabled=true; b.textContent='Připravuji…';
+    try { await (w==='tree'?exportTree():exportBook()); closeDlg(); } catch(er){ closeDlg(); toast(er.message); } });
+  bg.style.display='flex';
+}
+document.getElementById('expbtn').onclick=openExport;
+
 /* ---------- záložky ---------- */
 function tab(t){
   S.tab=t; save();
@@ -1814,7 +1870,7 @@ function renderMobile(){
   while (true){ const next=[...new Set(gen.flatMap(parentsOf))]; if (!next.length || lvl>12) break; lvl++;
     anc+=`<div class="gen"><div class="lbl">${GL[lvl]||(lvl+'. generace')}</div><div class="cards">${next.map(mcard).join('')}</div></div>`; gen=next; }
   box.innerHTML = `
-    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button>${sperLink(f)?`<button class="btn" data-msper>🌳 ${S.sper?'Skrýt':'Ukázat'} rod Šperlichů</button>`:''}</div>
+    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button><button class="btn" data-mexp>⬇ Export</button>${sperLink(f)?`<button class="btn" data-msper>🌳 ${S.sper?'Skrýt':'Ukázat'} rod Šperlichů</button>`:''}</div>
     ${par.length?`<div class="msec">Rodiče</div><div class="mgrid">${par.map(mcard).join('')}</div><div class="marrow">↓</div>`:''}
     <div class="mfocus" data-mopen="${f}">${`<span class="av" style="${ph?`background-image:url(${ph})`:`background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`}">${ph?'':esc(initials(p.n))}</span>`}
       <div style="min-width:0;flex:1"><h2 class="serif" style="margin:0">${esc(p.n)}</h2><div class="meta">${esc(sub(f))}</div><div class="meta" style="color:#2D6A55;font-weight:600;margin-top:4px">Klepněte pro detail ›</div></div>
@@ -1828,7 +1884,8 @@ function renderMobile(){
 }
 document.getElementById('mview').addEventListener('click', e=>{
   const wp=e.target.closest('.wph'); if (wp){ openViewer(+wp.dataset.wdoc); return; }
-  const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd],[data-msper]'); if (!b) return;
+  const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd],[data-msper],[data-mexp]'); if (!b) return;
+  if (b.hasAttribute('data-mexp')){ openExport(); return; }
   if (b.hasAttribute('data-msper')){ S.sper=!S.sper; if (!ex(S.mfocus)) S.mfocus='ps1'; if (S.root.some(r=>!ex(r))) S.root=DEFAULT_ROOT.slice(); render(); renderMobile(); return; }
   if (b.dataset.mf){ S.mfocus=b.dataset.mf; save(); renderMobile(); document.getElementById('mview').scrollTop=0; return; }
   if (b.hasAttribute('data-mme')){ S.mfocus=D.me; save(); renderMobile(); return; }

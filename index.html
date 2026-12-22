@@ -1134,13 +1134,17 @@ function vFit(){ const W=vstage.clientWidth, H=vstage.clientHeight, w=vimg.natur
   V.s=Math.min(W/w, H/h); V.x=(W-w*V.s)/2; V.y=(H-h*V.s)/2; vApply(); }
 function vZoom(f, cx, cy){ const W=vstage.clientWidth, H=vstage.clientHeight; cx=cx??W/2; cy=cy??H/2;
   const ns=Math.min(Math.max(V.s*f, 0.05), 8); V.x=cx-(cx-V.x)*ns/V.s; V.y=cy-(cy-V.y)*ns/V.s; V.s=ns; vApply(); }
+/* vysvětlivka ke starým svatbám: věk zletilosti v době sňatku */
+function zletNote(d){ const t=d.title||''; if (!/^(Svatba|Sňatek|Oddavky)/i.test(t)) return '';
+  const y=+((t.match(/\b(1[789]\d\d)\b/)||[])[1]||0); if (y<1787||y>=1950) return '';
+  return `Dobová zajímavost: v roce ${y} byl člověk zletilý až od ${y<1919?24:21} let. Mladší ženich i nevěsta potřebovali ke sňatku souhlas otce nebo poručníka.`; }
 async function openViewer(id){
   const d=(D.docs||[]).find(x=>x.id===id); if (!d) return; V.id=id;
   document.getElementById('vtitle').textContent=d.title||'Dokument';
   const mine=(d.who===D.me||isAdmin())&&canWrite();
   document.getElementById('vfoot').innerHTML=`<span>Patří k:</span>${(d.p||[]).filter(ex).map(k=>`<button type="button" class="pc" data-vgo="${k}">${esc(P()[k].n)}</button>`).join('')}
     <span style="flex:1"></span>${d.who&&ex(d.who)?`<span>přidal/a ${esc(short(d.who))}</span>`:''}
-    ${mine?`<button type="button" class="pc" id="vedit">upravit</button><button type="button" class="pc" id="vdel" style="color:#F3A9A9">smazat</button>`:''}`;
+    ${mine?`<button type="button" class="pc" id="vedit">upravit</button><button type="button" class="pc" id="vdel" style="color:#F3A9A9">smazat</button>`:''}${zletNote(d)?`<span style="flex-basis:100%">💡 ${zletNote(d)}</span>`:''}`;
   const vt=document.getElementById('vtext'); vt.textContent=d.text||''; vt.style.display='none';
   document.getElementById('vtxt').style.display=d.text?'':'none';
   vimg.removeAttribute('src'); viewer.style.display='flex';
@@ -1326,7 +1330,7 @@ async function buildBook(o){
     if (docs.length){ h+=`<h4>Dokumenty</h4>`; for (const d of docs){
       if (shownDocs.has(d.id)){ h+=`<p style="font:9pt Inter,system-ui,sans-serif;color:#5E6863;margin:1mm 0">📄 ${esc(d.title||'Dokument')} – je uveden výše u: ${names((d.p||[]).filter(x=>x!==k && shownDocs.has(d.id)).slice(0,1))}</p>`; continue; }
       shownDocs.add(d.id);
-      h+=`<figure><img src="${docImgs[d.id]}" alt=""><figcaption>${esc(d.title||'Dokument')}${(d.p||[]).length>1?` · týká se: ${names(d.p)}`:''}</figcaption>${o.prepis&&d.text?`<div class="prepis">${esc(d.text)}</div>`:''}</figure>`; } }
+      h+=`<figure><img src="${docImgs[d.id]}" alt=""><figcaption>${esc(d.title||'Dokument')}${(d.p||[]).length>1?` · týká se: ${names(d.p)}`:''}</figcaption>${o.prepis&&d.text?`<div class="prepis">${esc(d.text)}</div>`:''}${zletNote(d)?`<div class="prepis">💡 ${zletNote(d)}</div>`:''}</figure>`; } }
     return h+'</article>'; };
   const today=new Date().toLocaleDateString('cs-CZ',{day:'numeric',month:'long',year:'numeric'});
   return `<div class="book"><div class="cover"><h1>${esc(o.btitle||'Naše rodina')}</h1><p>Kniha příběhů, zápisů z matrik a vzpomínek</p><p style="margin-top:14mm">${ks.length} osob · vytištěno ${today}</p></div>

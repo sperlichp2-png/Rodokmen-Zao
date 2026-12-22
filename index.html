@@ -67,6 +67,7 @@ header{height:60px;background:#fff;border-bottom:1px solid var(--line);display:f
 .amenu svg{width:22px;height:22px;flex:none}
 .wph{border:3px solid var(--g);border-radius:50%;width:56px;height:56px;padding:0;cursor:pointer;background:var(--gl) 50% 18%/cover no-repeat;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .wph.onj{position:absolute;z-index:3}
+.wph.sm{width:34px;height:34px;border-width:2px}
 .mwph{display:block;width:120px;height:120px;margin:10px auto 0}
 .ring{position:absolute;width:44px;height:26px;border-radius:13px;background:var(--g);color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center}
 .collabel{position:absolute;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);width:184px}
@@ -366,7 +367,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
 /* dokumenty */
 .docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .doc{border:1px solid var(--line,#E4DFD4);border-radius:12px;background:#fff;padding:6px;cursor:pointer;text-align:left;font:inherit;display:flex;flex-direction:column;gap:6px}
-.doc img{width:100%;height:90px;object-fit:cover;border-radius:8px;background:#EEEAE2;display:block}
+.doc img{width:100%;height:130px;object-fit:contain;border-radius:8px;background:#EEEAE2;display:block}
 .doc span{font-size:12.5px;line-height:1.3;color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #viewer{position:fixed;inset:0;background:#111;z-index:70;display:none;flex-direction:column}
 #viewer .vbar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#1d1d1d;color:#fff}
@@ -676,7 +677,7 @@ function layout(){
       const tys = [k,...sibs].map((s,i)=>y+i*SLOT+CH/2);
       lines.push({kind:'anc', d, pys:pys.map(v=>v+CH/2), tys, hyp});
     }
-    parts.forEach((s,i)=>lines.push({kind:'sp', d, y1:y+CH/2, y2:y+(sibs.length+1+i)*SLOT+CH/2}));
+    parts.forEach((s,i)=>lines.push({kind:'sp', a:k, b:s, d, y1:y+CH/2, y2:y+(sibs.length+1+i)*SLOT+CH/2}));
     return y;
   }
   const rootYs = R.map((k,i)=>{ if (i) cur += SLOT*0.6; return A(k,0); });
@@ -705,7 +706,7 @@ function layout(){
     if (ys.length){ const near = ys.map(v=>v-CH/2).reduce((a,b)=>Math.abs(b-y)<Math.abs(a-y)?b:a);
       if (Math.abs(near-y) < SLOT*0.9 && near>=top && near<=top+inner-sh) y = near; }
     const n={id:k,x,y}; nodes.push(n); pos[k]=n;
-    sp.forEach((s,i)=>{ const m={id:s,x:x+16,y:y+SLOT*(i+1),partner:true}; nodes.push(m); pos[s]=m; lines.push({kind:'dsp', x:x+7, y1:y+CH, y2:y+SLOT*(i+1)+CH/2}); });
+    sp.forEach((s,i)=>{ const m={id:s,x:x+16,y:y+SLOT*(i+1),partner:true}; nodes.push(m); pos[s]=m; lines.push({kind:'dsp', a:k, b:s, x:x+7, y1:y+CH, y2:y+SLOT*(i+1)+CH/2}); });
     if (ks.length) lines.push({kind:'desc', x1:x+CW, y:y+CH/2, x2:X(0)+COL*(lvl+1)+20, ys});
     return y;
   }
@@ -724,6 +725,11 @@ function layout(){
   const miny = Math.min(...nodes.map(n=>n.y)) - 70;
   nodes.forEach(n=>n.y-=miny);
   const sh = v => v-miny;
+  const weds=[];  // kde ve dvojicích (kromě hlavního páru) může být kolečko se svatební fotkou
+  for (const l of lines){
+    if (l.kind==='sp') weds.push({a:l.a, b:l.b, x:X(l.d)+CW+8, y:sh((l.y1+l.y2)/2)});
+    if (l.kind==='dsp') weds.push({a:l.a, b:l.b, x:l.x-3, y:sh(l.y2-CH/2-(SLOT-CH)/2)});
+  }
   const paths=[];
   for (const l of lines){
     if (l.kind==='anc'){
@@ -751,7 +757,7 @@ function layout(){
   const DL=['','Děti','Vnoučata','Pravnoučata','Prapravnoučata'];
   const maxL = Math.max(0,...nodes.map(n=>Math.round((n.x-X(0)-20)/COL)));
   for (let l=1; l<=maxL; l++) labels.push({x:X(0)+COL*l+20, t:DL[l]||''});
-  LAY = {nodes, paths, pos, W, H, labels, ring: R.length>1 ? LAY_ring : null};
+  LAY = {nodes, weds, paths, pos, W, H, labels, ring: R.length>1 ? LAY_ring : null};
 }
 let LAY_ring=null, menuOpen=false;
 
@@ -786,6 +792,7 @@ function render(){
       <button data-add="child" role="menuitem">${ICON.child}Dítě</button>
       <button data-add="sibling" role="menuitem">${ICON.sibling}Sourozence</button></div>`;
   }
+  for (const c of LAY.weds){ const w=wedPhoto(c.a,c.b); if (w) h+=`<button type="button" class="wph onj sm" data-wdoc="${w.id}" style="left:${c.x-17}px;top:${c.y-17}px" title="Svatební fotka – zvětšit" aria-label="Svatební fotka"></button>`; }
   cards.innerHTML = h; fillWed(cards);
   renderRootChip(); renderPanel();
 }
@@ -1319,10 +1326,11 @@ function treePrintInner(photos){
   const wd = LAY.ring && photos && wedPhoto(...S.root.filter(ex).slice(0,2));
   if (wd && WPH[wd.id]) h+=`<div class="wph onj" style="left:${LAY.ring.x+22-28}px;top:${LAY.ring.y+13-28}px;background-image:url(${WPH[wd.id]})"></div>`;
   else if (LAY.ring) h+=`<div class="ring" style="left:${LAY.ring.x}px;top:${LAY.ring.y}px">∞</div>`;
+  const small = photos ? LAY.weds.map(c=>{ const w=wedPhoto(c.a,c.b); return w&&WPH[w.id] ? `<div class="wph onj sm" style="left:${c.x-17}px;top:${c.y-17}px;background-image:url(${WPH[w.id]})"></div>` : ''; }).join('') : '';
   for (const n of LAY.nodes){ const p=P()[n.id], dead=!living(n.id), ph=photos?phUrl(n.id):'';
     const av = ph ? `background-image:url(${ph})` : `background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`;
     h+=`<div class="card ${n.partner?'partner':''} ${n.dup?'dup':''}" style="left:${n.x}px;top:${n.y}px"><span class="av" style="${av}">${ph?'':esc(initials(p.n))}</span><span class="nm"><b>${esc(p.n)}</b><span>${n.dup?'↑ stejná osoba jako výše':esc(sub(n.id))}</span></span>${!n.dup&&petsOf(n.id).length?`<span class="petbadge">${petIcons(n.id)}</span>`:''}</div>`; }
-  return h;
+  return h+small;
 }
 function buildTreeSheets(o){
   const L=treeSheetsPlan(o), inner=treePrintInner(o.photos), s=L.k*MM; let rowsHtml='';

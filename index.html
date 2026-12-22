@@ -64,6 +64,9 @@ header{height:60px;background:#fff;border-bottom:1px solid var(--line);display:f
 .amenu button:hover:not(:disabled){background:var(--gl);color:var(--g2)}
 .amenu button:disabled{opacity:.4;cursor:default}
 .amenu svg{width:22px;height:22px;flex:none}
+.wph{border:3px solid var(--g);border-radius:50%;width:56px;height:56px;padding:0;cursor:pointer;background:var(--gl) 50% 18%/cover no-repeat;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.wph.onj{position:absolute;z-index:3}
+.mwph{display:block;width:120px;height:120px;margin:10px auto 0}
 .ring{position:absolute;width:44px;height:26px;border-radius:13px;background:var(--g);color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center}
 .collabel{position:absolute;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);width:184px}
 #ctrl{position:absolute;left:16px;bottom:16px;display:flex;gap:6px;align-items:center;z-index:5}
@@ -534,6 +537,10 @@ async function docImg(id, el){
   if (!d){ d=await rpc('get_doc_img',{p_sid:SID,p_id:id}).catch(()=>null); if (d) idbPut(key,d); }
   if (d && el) el.src=d; return d;
 }
+/* svatební fotka páru: dokument s názvem „Svatební foto…“ přiřazený oběma */
+const WPH={};
+const wedPhoto=(a,b)=>(D.docs||[]).find(d=>/^Svatební fot/i.test(d.title||'')&&(d.p||[]).includes(a)&&(d.p||[]).includes(b));
+function fillWed(root){ root.querySelectorAll('.wph[data-wdoc]').forEach(async el=>{ const id=+el.dataset.wdoc, src=WPH[id]||await docImg(id); if (src){ WPH[id]=src; el.style.backgroundImage=`url(${src})`; } }); }
 const docsOf = k => (D.docs||[]).filter(d=>(d.p||[]).includes(k));
 async function reload(){
   const d = await rpc('get_all', {p_sid: SID});
@@ -731,7 +738,9 @@ function render(){
   world.style.width = LAY.W+'px'; world.style.height = LAY.H+'px';
   svg.innerHTML = LAY.paths.map(p=>`<path d="${p.d}" fill="none" stroke="${p.dash?'#B9B2A3':'#C4CBC6'}" stroke-width="2" ${p.dash?'stroke-dasharray="5 4"':''}/>`).join('') + lineHighlight();
   let h = LAY.labels.map(l=>`<div class="collabel" style="left:${l.x}px;top:22px">${esc(l.t)}</div>`).join('');
-  if (LAY.ring) h += `<div class="ring" style="left:${LAY.ring.x}px;top:${LAY.ring.y}px" title="manželé">∞</div>`;
+  const wd = LAY.ring && wedPhoto(...S.root.filter(ex).slice(0,2));
+  if (wd) h += `<button type="button" class="wph onj" data-wdoc="${wd.id}" style="left:${LAY.ring.x+22-28}px;top:${LAY.ring.y+13-28}px" title="Svatební fotka – zvětšit" aria-label="Svatební fotka"></button>`;
+  else if (LAY.ring) h += `<div class="ring" style="left:${LAY.ring.x}px;top:${LAY.ring.y}px" title="manželé">∞</div>`;
   for (const n of LAY.nodes){
     const p=P()[n.id], dead=!living(n.id);
     const ML = myLine();
@@ -752,7 +761,7 @@ function render(){
       <button data-add="child" role="menuitem">${ICON.child}Dítě</button>
       <button data-add="sibling" role="menuitem">${ICON.sibling}Sourozence</button></div>`;
   }
-  cards.innerHTML = h;
+  cards.innerHTML = h; fillWed(cards);
   renderRootChip(); renderPanel();
 }
 
@@ -775,7 +784,7 @@ function zoomAt(f, cx, cy){
 let raf=0;
 const ptrs = new Map(); let drag=null, moved=false, pinch=null;
 view.addEventListener('pointerdown', e=>{
-  if (e.target.closest('#ctrl,.plusbtn,.amenu,#legend')) return;
+  if (e.target.closest('#ctrl,.wph,.plusbtn,.amenu,#legend')) return;
   if (e.isPrimary || e.pointerType==='mouse') ptrs.clear();   // nový dotek: zapomeň staré, ztracené prsty
   if (e.pointerType==='mouse' && e.button!==0) return;
   ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
@@ -806,6 +815,7 @@ view.addEventListener('click', e=>{
   if (e.target.closest('.plusbtn')){ menuOpen=!menuOpen; render(); return; }
   const mi = e.target.closest('.amenu button'); if (mi){ menuOpen=false; render(); openAdd(mi.dataset.add, S.sel); return; }
   if (e.target.closest('.amenu')) return;
+  const wp = e.target.closest('.wph'); if (wp){ menuOpen=false; openViewer(+wp.dataset.wdoc); return; }
   const db = e.target.closest('.docbadge'); if (db){ const id=db.dataset.docof, l=docsOf(id); menuOpen=false; select(id); if (l.length===1) openViewer(l[0].id); else document.getElementById('docsec')?.scrollIntoView({behavior:'smooth', block:'start'}); return; }
   if (menuOpen){ menuOpen=false; const c0=e.target.closest('.card'); if (!c0 || c0.dataset.id===S.sel){ render(); return; } }
   const c = e.target.closest('.card'); if (c){ const id=c.dataset.id; if (c.classList.contains('dup')){ select(id, true); } else select(id); return; }
@@ -1235,7 +1245,9 @@ function treeSuggest(minMm){
 function treePrintInner(photos){
   let h=`<svg width="${LAY.W}" height="${LAY.H}" style="position:absolute;left:0;top:0">${LAY.paths.map(p=>`<path d="${p.d}" fill="none" stroke="${p.dash?'#9F988A':'#9AA5A0'}" stroke-width="2" ${p.dash?'stroke-dasharray="5 4"':''}/>`).join('')}</svg>`;
   h+=LAY.labels.map(l=>`<div class="collabel" style="left:${l.x}px;top:22px">${esc(l.t)}</div>`).join('');
-  if (LAY.ring) h+=`<div class="ring" style="left:${LAY.ring.x}px;top:${LAY.ring.y}px">∞</div>`;
+  const wd = LAY.ring && photos && wedPhoto(...S.root.filter(ex).slice(0,2));
+  if (wd && WPH[wd.id]) h+=`<div class="wph onj" style="left:${LAY.ring.x+22-28}px;top:${LAY.ring.y+13-28}px;background-image:url(${WPH[wd.id]})"></div>`;
+  else if (LAY.ring) h+=`<div class="ring" style="left:${LAY.ring.x}px;top:${LAY.ring.y}px">∞</div>`;
   for (const n of LAY.nodes){ const p=P()[n.id], dead=!living(n.id), ph=photos?phUrl(n.id):'';
     const av = ph ? `background-image:url(${ph})` : `background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`;
     h+=`<div class="card ${n.partner?'partner':''} ${n.dup?'dup':''}" style="left:${n.x}px;top:${n.y}px"><span class="av" style="${av}">${ph?'':esc(initials(p.n))}</span><span class="nm"><b>${esc(p.n)}</b><span>${n.dup?'↑ stejná osoba jako výše':esc(sub(n.id))}</span></span></div>`; }
@@ -1805,13 +1817,15 @@ function renderMobile(){
     <div class="mfocus" data-mopen="${f}">${`<span class="av" style="${ph?`background-image:url(${ph})`:`background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`}">${ph?'':esc(initials(p.n))}</span>`}
       <div style="min-width:0;flex:1"><h2 class="serif" style="margin:0">${esc(p.n)}</h2><div class="meta">${esc(sub(f))}</div><div class="meta" style="color:#2D6A55;font-weight:600;margin-top:4px">Klepněte pro detail ›</div></div>
       ${f===D.me?'<span class="mebadge" style="top:-10px">VY</span>':''}</div>
+    ${sp.map(x=>{ const w=wedPhoto(f,x); return w?`<button type="button" class="wph mwph" data-wdoc="${w.id}" aria-label="Svatební fotka"></button>`:''; }).join('')}
     ${sp.length?`<div class="msec">Partner</div><div class="mgrid">${sp.map(mcard).join('')}</div>`:''}
     ${kids.length?`<div class="msec">Děti</div><div class="mgrid">${kids.map(mcard).join('')}</div>`:''}
     ${sibs.length?`<div class="msec">Sourozenci</div><div class="mgrid">${sibs.map(mcard).join('')}</div>`:''}
     ${anc?`<div class="msec" style="margin-top:22px">Přímá linie k nejstarším předkům</div><div class="mline">${anc}</div>`:''}`;
-  box.style.position='relative';
+  box.style.position='relative'; fillWed(box);
 }
 document.getElementById('mview').addEventListener('click', e=>{
+  const wp=e.target.closest('.wph'); if (wp){ openViewer(+wp.dataset.wdoc); return; }
   const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd],[data-msper]'); if (!b) return;
   if (b.hasAttribute('data-msper')){ S.sper=!S.sper; if (!ex(S.mfocus)) S.mfocus='ps1'; if (S.root.some(r=>!ex(r))) S.root=DEFAULT_ROOT.slice(); render(); renderMobile(); return; }
   if (b.dataset.mf){ S.mfocus=b.dataset.mf; save(); renderMobile(); document.getElementById('mview').scrollTop=0; return; }

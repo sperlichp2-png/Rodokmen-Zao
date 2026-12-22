@@ -1765,7 +1765,7 @@ function dl(name, text, type){
 /* ---------- narozeniny ---------- */
 function bdayList(){
   const now=new Date(), today=new Date(now.getFullYear(), now.getMonth(), now.getDate()), l=[], bez=[];
-  for (const k in P()){ const p=P()[k]; if (!living(k)) continue;
+  for (const k in P()){ const p=P()[k]; if (!living(k) || isSper(k)) continue;  // rod Šperlichů do narozenin nepatří
     const m=/^\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})/.exec(p.b||'');
     if (!m){ bez.push(p.n); continue; }
     const d=+m[1], mo=+m[2], y=+m[3];

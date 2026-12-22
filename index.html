@@ -137,7 +137,7 @@ textarea:focus,input:focus{border-color:var(--g)}
 .tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .tabs .cnt{background:var(--o);color:#fff;border-radius:9px;font-size:11px;padding:1px 6px}
 .pane{position:absolute;top:60px;left:0;right:0;bottom:0;display:none;overflow:auto;background:var(--bg)}
-body.t-chat #chatv, body.t-admin #adminv{display:block}
+body.t-chat #chatv, body.t-admin #adminv, body.t-diary #diaryv{display:block}
 #qrv{display:none} body.asub-qr #qrv{display:block} body.asub-qr #adpane{display:none}
 .adminnav{display:flex;gap:6px;flex-wrap:wrap;padding:16px 24px 0;max-width:1200px;margin:0 auto}
 .adminnav button{border:1px solid #DDD8CC;background:#fff;border-radius:20px;padding:8px 14px;font-size:13.5px;font-weight:600;cursor:pointer;color:var(--mut2);display:flex;gap:6px;align-items:center}
@@ -164,7 +164,27 @@ body.t-chat #chatv, body.t-admin #adminv{display:block}
 .meter{height:12px;border-radius:6px;background:#EEEAE2;overflow:hidden;margin:8px 0 4px}
 .meter i{display:block;height:100%;background:var(--g)}
 @media screen and (max-width:820px){ .mt .hide-m{display:none} #adpane,.adminnav{padding-left:12px;padding-right:12px} }
-body.t-chat #app, body.t-admin #app, body:not(.t-tree) .search, body:not(.t-tree) .rootchip{display:none}
+body.t-chat #app, body.t-admin #app, body.t-diary #app, body:not(.t-tree) .search, body:not(.t-tree) .rootchip{display:none}
+.dia{max-width:700px;margin:0 auto;padding:16px 16px 60px;display:flex;flex-direction:column;gap:12px}
+.dia h2{font-size:24px;margin:0}
+.dia>small,.diacard small{color:var(--mut)}
+.dia>.btn{align-self:flex-start}
+.diahead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.diacard{display:block;text-align:left;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:16px;padding:0;overflow:hidden;cursor:pointer;flex:none}
+.diacard img{width:100%;height:180px;object-fit:cover;display:block}
+.diacard .in{display:flex;flex-direction:column;gap:4px;padding:12px 16px}
+.diacard b{font-size:19px}
+.dia img.cover{width:100%;max-height:60vh;object-fit:contain;border-radius:14px;flex:none}
+.dia img.cover[hidden]{display:none}
+.diatext{font-size:16.5px;line-height:1.65;overflow-wrap:break-word}
+.diatext img{display:block;max-width:100%;border-radius:12px;margin:10px auto}
+.diatext p{margin:0 0 10px}
+.diaed{min-height:260px;background:#fff;border:1px solid #DDD8CC;border-radius:12px;padding:14px;outline:none}
+.diaed:empty:before{content:attr(data-ph);color:var(--mut)}
+.diabar{position:sticky;top:0;z-index:2;display:flex;gap:6px;flex-wrap:wrap;background:var(--bg);padding:6px 0}
+.diabar button{border:1px solid #DDD8CC;background:#fff;border-radius:10px;min-width:40px;height:38px;padding:0 12px;font-size:14px;cursor:pointer;color:var(--ink)}
+.diaacts{display:flex;gap:8px;flex-wrap:wrap}
+@media screen and (max-width:560px){ header .logo{display:none} header{gap:4px;padding-left:6px;padding-right:6px} header .tabs{padding:2px} header .tabs button{padding:8px 6px;font-size:12.5px;gap:3px} header #pendbtn{display:none} header .search{min-width:40px;flex:1 1 40px} header .who-btn{padding:2px} }
 .chatwrap{max-width:760px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:0 16px}
 .chathead{padding:22px 4px 10px}
 .chathead h2{font-size:24px}
@@ -400,6 +420,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
   <nav class="tabs" aria-label="Části aplikace">
     <button data-tab="tree" class="on">Strom</button>
     <button data-tab="chat">Vzkazy <span class="cnt" id="chatcnt" hidden></span></button>
+    <button data-tab="diary">Deník</button>
     <button data-tab="admin" id="qrtab" hidden>Správa <span class="cnt" id="admcnt" hidden></span></button>
   </nav>
   <div class="search">
@@ -435,6 +456,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
       <button class="btn" id="zin" aria-label="Přiblížit">+</button>
       <button class="btn" id="fit">Celý strom</button>
       <button class="btn" id="mebtn">📍 Já</button>
+      <button class="btn" id="homesbtn">📍 Kde bydlíme</button>
       <button class="btn" id="annibtn">💍 Výročí</button>
       <button class="btn" id="bookbtn">📖 Kniha</button>
       <button class="btn" id="expbtn">⬇ Export</button>
@@ -446,6 +468,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
     <div id="pn" class="pn"></div>
   </aside>
 </div>
+<section id="diaryv" class="pane" aria-label="Rodinný deník"></section>
 <section id="chatv" class="pane" aria-label="Vzkazy">
   <div class="chatwrap">
     <div class="chathead"><h2 class="serif" style="margin:0">Rodinné vzkazy</h2><div class="meta">Napište cokoli celé rodině. Napište <b>@</b> a jméno – označená osoba to uvidí i na své kartě ve stromu.</div></div>
@@ -519,7 +542,7 @@ const P = () => D.people;
 let SID = null; try { SID = localStorage.getItem(SIDKEY); } catch(e) {}
 const isAdmin = () => D.role === 'admin';
 const canWrite = () => D.role !== 'reader';
-const ERR = {spatny_obrazek:'Obrázek se nepodařilo uložit (je moc velký nebo to není obrázek).', vazbu_meni_spravce:'Vazby (rodiče, partnera) může měnit jen správce. Chybějící můžete doplnit.', cizi_fotka:'Fotku můžete změnit sobě, svým dětem a zesnulým.', neznama_osoba:'Tato osoba už ve stromu není.', neni_vase_dite:'Spravovat můžete jen profil svého dítěte.', dite_ma_15:'Dítě už má 15 let, spravuje se samo svým QR kódem.', nespravujete:'Profil tohoto dítěte nespravujete.', jste_za_dite:'Teď jste přepnutí na profil dítěte. Nejdřív se vraťte na svůj.', prazdny_vzkaz:'Vzkaz nemůže být prázdný.', jen_cteni:'Máte přístup jen ke čtení. O možnost upravovat požádejte Pavla.', sam_sebe:'Sám sobě práva správce odebrat nemůžete.', neprihlasen:'Přihlášení vypršelo, naskenujte prosím znovu svůj QR kód.', neplatny_kod:'Tento QR kód už neplatí. Požádejte Pavla o nový.', kod_vyprsel:'Kód na počítači už vypršel, obnovte stránku na počítači a zkuste to znovu.', jen_spravce:'Tohle může jen správce.', jen_neschvalene:'Smazat jde jen osobu, která ještě čeká na schválení.', neni_vase:'Smazat můžete jen osobu, kterou jste přidali vy.'};
+const ERR = {chybi_nazev:'Napište název příběhu.', pribeh_velky:'Příběh je moc velký, uberte pár fotek.', neni_vas_pribeh:'Upravit můžete jen svůj příběh.', spatny_obrazek:'Obrázek se nepodařilo uložit (je moc velký nebo to není obrázek).', vazbu_meni_spravce:'Vazby (rodiče, partnera) může měnit jen správce. Chybějící můžete doplnit.', cizi_fotka:'Fotku můžete změnit sobě, svým dětem a zesnulým.', neznama_osoba:'Tato osoba už ve stromu není.', neni_vase_dite:'Spravovat můžete jen profil svého dítěte.', dite_ma_15:'Dítě už má 15 let, spravuje se samo svým QR kódem.', nespravujete:'Profil tohoto dítěte nespravujete.', jste_za_dite:'Teď jste přepnutí na profil dítěte. Nejdřív se vraťte na svůj.', prazdny_vzkaz:'Vzkaz nemůže být prázdný.', jen_cteni:'Máte přístup jen ke čtení. O možnost upravovat požádejte Pavla.', sam_sebe:'Sám sobě práva správce odebrat nemůžete.', neprihlasen:'Přihlášení vypršelo, naskenujte prosím znovu svůj QR kód.', neplatny_kod:'Tento QR kód už neplatí. Požádejte Pavla o nový.', kod_vyprsel:'Kód na počítači už vypršel, obnovte stránku na počítači a zkuste to znovu.', jen_spravce:'Tohle může jen správce.', jen_neschvalene:'Smazat jde jen osobu, která ještě čeká na schválení.', neni_vase:'Smazat můžete jen osobu, kterou jste přidali vy.'};
 async function rpc(fn, args = {}){
   const h = {'Content-Type':'application/json', apikey: CFG.key};
   if (/^eyJ/.test(CFG.key||'')) h.Authorization = 'Bearer ' + CFG.key;
@@ -937,7 +960,8 @@ function renderPanel(){
       <div style="min-width:0">
         <span class="badge" style="color:${st[1]};background:${st[2]}"><i style="width:7px;height:7px;border-radius:50%;background:${st[1]};display:inline-block"></i>${st[0]}</span>
         <h2 class="serif">${esc(p.n)}</h2>
-        <div class="meta">${p.maiden?'roz. '+esc(p.maiden)+'<br>':''}${esc(lifeLine(p))||(dead?'':'žijící')}${p.occ?'<br>'+esc(p.occ):''}</div>
+        <div class="meta">${p.maiden?'roz. '+esc(p.maiden)+'<br>':''}${esc(lifeLine(p))||(dead?'':'žijící')}${p.occ?'<br>'+esc(p.occ):''}${p.res?'<br>📍 '+(dead?'Bydliště: ':'Bydlí: ')+esc(p.res):''}</div>
+        ${canWrite()&&!dead?`<button type="button" class="btn" id="homeset" style="font-size:12.5px;padding:4px 10px;margin-top:6px">${p.res?'Změnit bydliště':'📍 Doplnit bydliště'}</button>`:''}
       </div>
     </div>
     ${isAdmin() && (p.pending||p.edited) ? `<div class="apprbox"><b>${p.pending?'Nová osoba – čeká na schválení':'Změna údajů – čeká na schválení'}</b>${p.by&&ex(p.by)?`<span>Přidal/a: ${esc(short(p.by))}</span>`:''}
@@ -1000,6 +1024,7 @@ document.getElementById('pn').addEventListener('click', e=>{
   if (t.dataset.doc){ openViewer(+t.dataset.doc); return; }
   if (t.id==='docadd'){ openDocAdd(S.sel); return; }
   if (t.dataset.wedit){ openWed(S.sel, t.dataset.wedit); return; }
+  if (t.id==='homeset'){ openHome(S.sel); return; }
   if (t.id==='petadd'){ openPetAdd(S.sel); return; }
   if (t.dataset.petdel){ const k=S.sel, i=+t.dataset.petdel; if (!confirm('Smazat mazlíčka '+petsOf(k)[i].n+'?')) return; commit(()=>{ const a=petsOf(k).filter((_,j)=>j!==i); if (a.length) P()[k].pets=a; else delete P()[k].pets; }).then(()=>{ render(); toast('Smazáno.'); }).catch(()=>{}); return; }
   if (t.id==='photoadd'){ openDocAdd(S.sel, null, true); return; }
@@ -1495,7 +1520,7 @@ async function buildBook(o){
   if (o.docs){ const ids=[...new Set(ks.flatMap(k=>docsOf(k).map(d=>d.id)))]; for (const id of ids) docImgs[id]=await docImg(id,null); }
   const shownDocs=new Set();
   const art=k=>{ const p=P()[k], ph=o.photos?phUrl(k):'';
-    const life=[p.maiden&&!p.maiden.startsWith('?')?'roz. '+esc(p.maiden):'', p.b?'* '+esc(p.b)+(p.bp?', '+esc(p.bp):''):'', p.d?'† '+esc(p.d):'', p.occ?esc(p.occ):''].filter(Boolean).join(' · ');
+    const life=[p.maiden&&!p.maiden.startsWith('?')?'roz. '+esc(p.maiden):'', p.b?'* '+esc(p.b)+(p.bp?', '+esc(p.bp):''):'', p.d?'† '+esc(p.d):'', p.occ?esc(p.occ):'', p.res&&living(k)?'bydlí: '+esc(p.res):''].filter(Boolean).join(' · ');
     const mem=o.mem?D.memories.filter(m=>m.p===k):[];
     const docs=o.docs?docsOf(k).filter(d=>docImgs[d.id]):[];
     let h=`<article class="${(p.facts||[]).join('').length+mem.map(m=>m.text).join('').length>2500||docs.length?'long':''}"><div class="hd">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div><h3>${esc(p.n)}</h3>${life?`<div class="life">${life}</div>`:''}</div></div>
@@ -1644,6 +1669,7 @@ function openExport(){
 document.getElementById('expbtn').onclick=openExport;
 document.getElementById('bookbtn').onclick=readBook;
 document.getElementById('annibtn').onclick=openAnni;
+document.getElementById('homesbtn').onclick=()=>openHomes();
 
 /* ---------- záložky ---------- */
 function tab(t){
@@ -1654,7 +1680,7 @@ function tab(t){
   if (t==='admin' && !isAdmin()){ t='tree'; }
   S.tab=t; document.body.className='t-'+t+(t==='admin'?' asub-'+(S.asub||'pend'):'');
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
-  if (t==='chat'){ renderChat(); rpc('get_messages',{p_sid:SID,p_after:0}).then(all=>{ if (all){ D.messages=all; if (S.tab==='chat') renderChat(true); } }).catch(()=>{}); } if (t==='admin') renderAdmin();
+  if (t==='chat'){ renderChat(); rpc('get_messages',{p_sid:SID,p_after:0}).then(all=>{ if (all){ D.messages=all; if (S.tab==='chat') renderChat(true); } }).catch(()=>{}); } if (t==='admin') renderAdmin(); if (t==='diary' && !(DIA.mode==='edit' && document.getElementById('sbody'))) diaList();
 }
 document.querySelector('.tabs').addEventListener('click', e=>{ const b=e.target.closest('button'); if (b) tab(b.dataset.tab); });
 function goPerson(id){ tab('tree'); select(id, true); }
@@ -1843,7 +1869,7 @@ function toast(msg, act, fn){
 window.addEventListener('resize', ()=>{});
 
 /* ---------- přihlášení a start ---------- */
-const FIELD = {n:'Jméno', maiden:'Rozená', b:'Narození', bp:'Místo narození', d:'Úmrtí', occ:'Povolání', alive:'Žije', sex:'Pohlaví', pets:'Mazlíčci', wed:'Datum sňatku', met:'Datum seznámení', div:'Rozvod'};
+const FIELD = {n:'Jméno', maiden:'Rozená', b:'Narození', bp:'Místo narození', d:'Úmrtí', occ:'Povolání', alive:'Žije', sex:'Pohlaví', pets:'Mazlíčci', wed:'Datum sňatku', met:'Datum seznámení', div:'Rozvod', res:'Bydliště'};
 const fmtv = v => v===null||v===undefined||v==='' ? '—' : v===true ? 'ano' : v===false ? 'ne' : Array.isArray(v) ? (v.map(x=>x&&x.n||x).join(', ')||'—') : typeof v==='object' ? (Object.values(v).join(', ')||'—') : String(v);
 const DEVICE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'telefon' : 'počítač';
 let pairTimer=null;
@@ -2043,7 +2069,7 @@ function renderMobile(){
   while (true){ const next=[...new Set(gen.flatMap(parentsOf))]; if (!next.length || lvl>12) break; lvl++;
     anc+=`<div class="gen"><div class="lbl">${GL[lvl]||(lvl+'. generace')}</div><div class="cards">${next.map(mcard).join('')}</div></div>`; gen=next; }
   box.innerHTML = `
-    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button><button class="btn" data-manni>💍 Výročí</button><button class="btn" data-mbook>📖 Kniha</button><button class="btn" data-mexp>⬇ Export</button>${sperLink(f)?`<button class="btn" data-msper>🌳 ${S.sper?'Skrýt':'Ukázat'} rod Šperlichů</button>`:''}</div>
+    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button><button class="btn" data-mhomes>📍 Kde bydlíme</button><button class="btn" data-manni>💍 Výročí</button><button class="btn" data-mbook>📖 Kniha</button><button class="btn" data-mexp>⬇ Export</button>${sperLink(f)?`<button class="btn" data-msper>🌳 ${S.sper?'Skrýt':'Ukázat'} rod Šperlichů</button>`:''}</div>
     ${par.length?`<div class="msec">Rodiče</div><div class="mgrid">${par.map(mcard).join('')}</div><div class="marrow">↓</div>`:''}
     <div class="mfocus" data-mopen="${f}">${`<span class="av" style="${ph?`background-image:url(${ph})`:`background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`}">${ph?'':esc(initials(p.n))}</span>`}
       <div style="min-width:0;flex:1"><h2 class="serif" style="margin:0">${esc(p.n)}</h2><div class="meta">${esc(sub(f))}</div><div class="meta" style="color:#2D6A55;font-weight:600;margin-top:4px">Klepněte pro detail ›</div></div>
@@ -2057,7 +2083,8 @@ function renderMobile(){
 }
 document.getElementById('mview').addEventListener('click', e=>{
   const wp=e.target.closest('.wph'); if (wp){ openViewer(+wp.dataset.wdoc); return; }
-  const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd],[data-msper],[data-mexp],[data-mbook],[data-manni]'); if (!b) return;
+  const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd],[data-msper],[data-mexp],[data-mbook],[data-manni],[data-mhomes]'); if (!b) return;
+  if (b.hasAttribute('data-mhomes')){ openHomes(); return; }
   if (b.hasAttribute('data-manni')){ openAnni(); return; }
   if (b.hasAttribute('data-mbook')){ readBook(); return; }
   if (b.hasAttribute('data-mexp')){ openExport(); return; }
@@ -2103,6 +2130,126 @@ function confirmPair(code){
   bg.style.display='flex';
 }
 let booted=false;
+/* ---------- rodinný deník ---------- */
+const DIA = {list:null, mode:'list', story:null, cover:null, thumb:null, range:null, dirty:false};
+const diaEl = () => document.getElementById('diaryv');
+const diaDate = t => new Date(t).toLocaleDateString('cs-CZ',{day:'numeric',month:'long',year:'numeric'});
+const diaWho = w => ex(w)?P()[w].n:'';
+const okImg = s => /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(s||'');
+/* z uloženého textu propustíme jen bezpečné značky a vložené fotky */
+function cleanHtml(html){
+  const doc=new DOMParser().parseFromString(html||'','text/html'), out=document.createElement('div');
+  const OK={P:'p',DIV:'p',BR:'br',B:'b',STRONG:'b',I:'i',EM:'i',H2:'h3',H3:'h3',UL:'ul',OL:'ol',LI:'li',IMG:'img'};
+  (function walk(from,to){ for (const n of from.childNodes){
+    if (n.nodeType===3){ to.appendChild(document.createTextNode(n.textContent)); continue; }
+    if (n.nodeType!==1 || /^(SCRIPT|STYLE|TEMPLATE|IFRAME|OBJECT|SVG)$/i.test(n.tagName)) continue;
+    const t=OK[n.tagName]; if (!t){ walk(n,to); continue; }
+    if (t==='img'){ const src=n.getAttribute('src'); if (okImg(src)){ const i=document.createElement('img'); i.src=src; i.alt=''; to.appendChild(i); } continue; }
+    const el=document.createElement(t); to.appendChild(el); walk(n,el); } })(doc.body,out);
+  return out.innerHTML;
+}
+const diaErr = e => /list_stories|save_story|get_story|schema cache/i.test(e.message) ? 'Deník ještě není zapnutý v databázi (správce musí spustit kód pro deník).' : e.message;
+async function diaList(){
+  DIA.mode='list'; DIA.story=null; DIA.dirty=false; const el=diaEl();
+  if (!DIA.list) el.innerHTML='<div class="dia"><p>Načítám…</p></div>';
+  try { DIA.list = await rpc('list_stories',{p_sid:SID}); }
+  catch(e){ el.innerHTML=`<div class="dia"><h2 class="serif">Rodinný deník</h2><p>${esc(diaErr(e))}</p></div>`; return; }
+  if (DIA.mode!=='list') return;
+  el.innerHTML=`<div class="dia"><div class="diahead"><h2 class="serif">Rodinný deník</h2>${canWrite()?'<button type="button" class="btn pri" data-dia="new">✍️ Nový příběh</button>':''}</div>
+    ${DIA.list.length?DIA.list.map(s=>`<button type="button" class="diacard" data-dia="open" data-id="${s.id}">${okImg(s.thumb)?`<img src="${s.thumb}" alt="">`:''}<span class="in"><b class="serif">${esc(s.title)}</b><small>${diaDate(s.t)}${diaWho(s.who)?' · '+esc(diaWho(s.who)):''}</small><span>${esc((s.x||'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim())}</span></span></button>`).join(''):'<p>Zatím tu nic není. Napište první příběh – z dovolené, z oslavy nebo vzpomínku na babičku.</p>'}</div>`;
+}
+async function diaOpen(id){
+  try { DIA.story = await rpc('get_story',{p_sid:SID,p_id:id}); } catch(e){ toast(diaErr(e)); return; }
+  if (!DIA.story) return diaList();
+  DIA.mode='read'; const s=DIA.story, mine=canWrite()&&(s.who===D.me||isAdmin());
+  diaEl().innerHTML=`<article class="dia"><button type="button" class="btn" data-dia="back">‹ Všechny příběhy</button>
+    ${okImg(s.cover)?`<img class="cover" src="${s.cover}" alt="">`:''}<h2 class="serif">${esc(s.title)}</h2>
+    <small>${diaDate(s.t)}${diaWho(s.who)?' · '+esc(diaWho(s.who)):''}</small>
+    <div class="diatext">${cleanHtml(s.body)}</div>
+    ${mine?'<div class="diaacts"><button type="button" class="btn" data-dia="edit">Upravit</button><button type="button" class="btn" data-dia="del">Smazat</button></div>':''}</article>`;
+  diaEl().scrollTop=0;
+}
+function diaEdit(s){
+  DIA.mode='edit'; DIA.story=s; DIA.cover=null; DIA.thumb=null; DIA.range=null; DIA.dirty=false;
+  diaEl().innerHTML=`<div class="dia"><button type="button" class="btn" data-dia="cancel">‹ Zrušit</button>
+    <label class="fld">Název příběhu<input id="stitle" maxlength="200" value="${esc(s?s.title:'')}" placeholder="např. Vánoce 2026"></label>
+    <label class="fld">Úvodní fotka<input type="file" id="scover" accept="image/*"></label>
+    <img class="cover" id="scoverimg" alt="" ${s&&okImg(s.cover)?`src="${s.cover}"`:'hidden'}>
+    <div class="diabar"><button type="button" data-cmd="bold" title="Tučně"><b>B</b></button><button type="button" data-cmd="italic" title="Kurzíva"><i>I</i></button><button type="button" data-cmd="h3" title="Nadpis">Nadpis</button><button type="button" data-cmd="p" title="Běžný text">Text</button><button type="button" data-cmd="insertUnorderedList" title="Seznam">• Seznam</button><button type="button" data-cmd="img">📷 Fotka</button></div>
+    <div class="diatext diaed" id="sbody" contenteditable="true" data-ph="Začněte psát…">${s?cleanHtml(s.body):''}</div>
+    <input type="file" id="simg" accept="image/*" hidden>
+    <div class="diaacts"><button type="button" class="btn pri" data-dia="save">Uložit příběh</button></div></div>`;
+  diaEl().scrollTop=0;
+}
+function diaKeep(){ const b=document.getElementById('sbody'), sel=getSelection(); if (b && sel.rangeCount && b.contains(sel.anchorNode)) DIA.range=sel.getRangeAt(0).cloneRange(); }
+function diaInsertImg(src){
+  const b=document.getElementById('sbody'); if (!b) return;
+  const img=document.createElement('img'); img.src=src; img.alt='';
+  const p=document.createElement('p'); p.appendChild(document.createElement('br'));
+  let block=DIA.range && DIA.range.startContainer; while (block && block!==b && block.parentNode!==b) block=block.parentNode;
+  if (block && block!==b && b.contains(block)) block.after(img,p); else b.append(img,p);
+  const r=document.createRange(); r.setStart(p,0); r.collapse(true); const sel=getSelection(); sel.removeAllRanges(); sel.addRange(r); DIA.range=r; DIA.dirty=true;
+}
+async function diaSave(btn){
+  const title=document.getElementById('stitle').value.trim(); if (!title){ toast('Napište název příběhu.'); return; }
+  const body=cleanHtml(document.getElementById('sbody').innerHTML);
+  if (body.length>8000000){ toast('Příběh je moc velký. Ubrat pár fotek, nebo ho rozdělte na dva.'); return; }
+  btn.disabled=true; btn.textContent='Ukládám…';
+  try { const id=await rpc('save_story',{p_sid:SID,p_id:DIA.story?DIA.story.id:null,p_title:title,p_cover:DIA.cover,p_thumb:DIA.thumb,p_body:body});
+    DIA.dirty=false; DIA.list=null; toast('Příběh je uložený.'); await diaOpen(id); }
+  catch(e){ btn.disabled=false; btn.textContent='Uložit příběh'; toast(diaErr(e)); }
+}
+(function(){
+  const el=diaEl();
+  el.addEventListener('mousedown', e=>{ if (e.target.closest('.diabar button')){ diaKeep(); e.preventDefault(); } });
+  el.addEventListener('keyup', diaKeep); el.addEventListener('mouseup', diaKeep); el.addEventListener('touchend', ()=>setTimeout(diaKeep,0));
+  document.addEventListener('selectionchange', diaKeep);
+  el.addEventListener('input', ()=>{ DIA.dirty=true; });
+  el.addEventListener('paste', e=>{ if (!e.target.closest('#sbody')) return; e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
+  el.addEventListener('drop', e=>{ if (e.target.closest('#sbody')) e.preventDefault(); });
+  el.addEventListener('change', async e=>{
+    const f=e.target.files&&e.target.files[0]; if (!f) return;
+    if (e.target.id==='scover'){ const c=await petImg(f,1400), t=await petImg(f,600); if (!c){ toast(ERR.spatny_obrazek); return; } DIA.cover=c; DIA.thumb=t; DIA.dirty=true; const i=document.getElementById('scoverimg'); i.src=c; i.hidden=false; }
+    if (e.target.id==='simg'){ const d=await petImg(f,1200); e.target.value=''; if (!d){ toast(ERR.spatny_obrazek); return; } diaInsertImg(d); }
+  });
+  el.addEventListener('click', e=>{
+    const c=e.target.closest('[data-cmd]');
+    if (c){ const cmd=c.dataset.cmd; if (cmd==='img'){ document.getElementById('simg').click(); return; }
+      const b=document.getElementById('sbody'); b.focus(); if (DIA.range){ const sel=getSelection(); sel.removeAllRanges(); sel.addRange(DIA.range); }
+      if (cmd==='h3'||cmd==='p') document.execCommand('formatBlock', false, cmd); else document.execCommand(cmd); DIA.dirty=true; diaKeep(); return; }
+    const t=e.target.closest('[data-dia]'); if (!t) return; const a=t.dataset.dia;
+    if (a==='new') diaEdit(null);
+    else if (a==='open') diaOpen(+t.dataset.id);
+    else if (a==='back') diaList();
+    else if (a==='edit') diaEdit(DIA.story);
+    else if (a==='cancel'){ if (DIA.dirty && !confirm('Zahodit neuložené změny?')) return; DIA.dirty=false; DIA.story?diaOpen(DIA.story.id):diaList(); }
+    else if (a==='save') diaSave(t);
+    else if (a==='del'){ if (!confirm('Smazat celý příběh?')) return; rpc('delete_story',{p_sid:SID,p_id:DIA.story.id}).then(()=>{ DIA.list=null; toast('Smazáno.'); diaList(); }).catch(er=>toast(diaErr(er))); }
+  });
+  addEventListener('beforeunload', e=>{ if (DIA.dirty){ e.preventDefault(); e.returnValue=''; } });
+})();
+
+/* ---------- kde kdo bydlí ---------- */
+function openHomes(){
+  const g={}; for (const k in P()) if (ex(k) && living(k) && P()[k].res) (g[P()[k].res.trim()] ||= []).push(k);
+  const towns=Object.keys(g).sort((a,b)=>g[b].length-g[a].length || a.localeCompare(b,'cs'));
+  dlg.innerHTML=`<div><h4 class="serif">📍 Kde kdo bydlí</h4><div class="sub">Obce, kde dnes žije naše rodina.</div></div>
+    <div style="display:flex;flex-direction:column;gap:12px;max-height:55vh;overflow:auto">${towns.length?towns.map(t=>`<div><b>${esc(t)}</b> <small>(${g[t].length})</small> · <a href="https://mapy.cz/zakladni?q=${encodeURIComponent(t)}" target="_blank" rel="noopener">mapa</a><br>${g[t].map(k=>esc(short(k))).join(', ')}</div>`).join(''):'<div>Zatím nikdo nemá vyplněné bydliště. Klepněte na člověka a dejte „Doplnit bydliště“.</div>'}</div>
+    <div class="dact"><button type="button" class="btn pri" id="cancel">Zavřít</button></div>`;
+  dlg.querySelector('#cancel').onclick=closeDlg; dlg.onsubmit=e=>e.preventDefault(); bg.style.display='flex';
+}
+function openHome(k){
+  const p=P()[k], fam=[...partnersOf(k), ...childrenOf(k)].filter(x=>ex(x)&&living(x));
+  dlg.innerHTML=`<div><h4 class="serif">Bydliště</h4><div class="sub">${esc(p.n)}</div></div>
+    <label class="fld">Obec<input id="hres" value="${esc(p.res||'')}" placeholder="např. Mohelnice" maxlength="80"></label>
+    ${fam.length?`<div class="fld">Zapsat stejné bydliště i:<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${fam.map(x=>`<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" data-hf="${x}">${esc(P()[x].n)}</label>`).join('')}</div></div>`:''}
+    <div class="dact"><button type="button" class="btn" id="cancel">Zrušit</button><button class="btn pri">Uložit</button></div>`;
+  dlg.querySelector('#cancel').onclick=closeDlg;
+  dlg.onsubmit=async e=>{ e.preventDefault(); const v=dlg.querySelector('#hres').value.trim(); const who=[k,...[...dlg.querySelectorAll('[data-hf]:checked')].map(x=>x.dataset.hf)];
+    try { await commit(()=>{ for (const x of who){ if (v) P()[x].res=v; else delete P()[x].res; } }); closeDlg(); render(); toast('Uloženo. 📍'); } catch(er){} };
+  bg.style.display='flex';
+}
+
 async function boot(){
   document.getElementById('login').classList.remove('show'); clearInterval(pairTimer);
   document.getElementById('loading').style.display='flex';

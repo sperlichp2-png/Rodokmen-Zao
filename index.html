@@ -468,6 +468,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
       <button class="btn" id="mebtn">📍 Já</button>
       <button class="btn" id="homesbtn">📍 Kde bydlíme</button>
       <button class="btn" id="annibtn">💍 Výročí</button>
+      <button class="btn" id="bdaybtn">🎂 Narozeniny</button>
       <button class="btn" id="bookbtn">📖 Kniha</button>
       <button class="btn" id="expbtn">⬇ Export</button>
     </div>
@@ -1459,7 +1460,7 @@ function treePrintInner(photos){
   const small = photos ? LAY.weds.map(c=>{ const w=wedPhoto(c.a,c.b); return w&&WPH[w.id] ? `<div class="wph onj sm" style="left:${c.x-17}px;top:${c.y-17}px;background-image:url(${WPH[w.id]})"></div>` : ''; }).join('') : '';
   for (const n of LAY.nodes){ const p=P()[n.id], dead=!living(n.id), ph=photos?phUrl(n.id):'';
     const av = ph ? `background-image:url(${ph})` : `background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`;
-    h+=`<div class="card ${n.partner?'partner':''} ${n.dup?'dup':''}" style="left:${n.x}px;top:${n.y}px"><span class="av" style="${av}">${ph?'':esc(initials(p.n))}</span><span class="nm"><b>${esc(p.n)}</b><span>${n.dup?'↑ stejná osoba jako výše':esc(sub(n.id))}</span></span>${!n.dup&&petsOf(n.id).length?`<span class="petbadge">${petIcons(n.id)}</span>`:''}</div>`; }
+    h+=`<div data-id="${n.id}" class="card ${n.partner?'partner':''} ${n.dup?'dup':''}" style="left:${n.x}px;top:${n.y}px"><span class="av" style="${av}">${ph?'':esc(initials(p.n))}</span><span class="nm"><b>${esc(p.n)}</b><span>${n.dup?'↑ stejná osoba jako výše':esc(sub(n.id))}</span></span>${!n.dup&&petsOf(n.id).length?`<span class="petbadge">${petIcons(n.id)}</span>`:''}</div>`; }
   return h+small;
 }
 function buildTreeSheets(o){
@@ -1543,7 +1544,7 @@ async function buildBook(o){
     const life=[p.maiden&&!p.maiden.startsWith('?')?'roz. '+esc(p.maiden):'', p.b?'* '+esc(p.b)+(p.bp?', '+esc(p.bp):''):'', p.d?'† '+esc(p.d):'', p.occ?esc(p.occ):'', p.res&&living(k)?'bydlí: '+esc(p.res):'', k===AUTHOR?'autor rodokmenu v kooperaci s Claude Code':''].filter(Boolean).join(' · ');
     const mem=o.mem?D.memories.filter(m=>m.p===k):[];
     const docs=o.docs?docsOf(k).filter(d=>docImgs[d.id]):[];
-    let h=`<article class="${(p.facts||[]).join('').length+mem.map(m=>m.text).join('').length>2500||docs.length?'long':''}"><div class="hd">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div><h3>${esc(p.n)}</h3>${life?`<div class="life">${life}</div>`:''}</div></div>
+    let h=`<article id="o-${k}" class="${(p.facts||[]).join('').length+mem.map(m=>m.text).join('').length>2500||docs.length?'long':''}"><div class="hd">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div><h3>${esc(p.n)}</h3>${life?`<div class="life">${life}</div>`:''}</div></div>
       <div class="brel">Rodiče: ${names(parentsOf(k))} · Partner: ${names(partnersOf(k))} · Děti: ${names(childrenOf(k))}${partnersOf(k).filter(x=>ex(x)&&wedDate(k,x)).map(x=>`<br>Sňatek: ${esc(wedDate(k,x))} (${names([x])})`).join('')}${partnersOf(k).filter(x=>ex(x)&&metDate(k,x)).map(x=>`<br>Seznámení: ${esc(metDate(k,x))} (${names([x])})`).join('')}${partnersOf(k).filter(x=>ex(x)&&divDate(k,x)).map(x=>`<br>Rozvedeni${esc(divText(divDate(k,x)))} (${names([x])})`).join('')}</div>`;
     if (p.story) h+=`<h4>Příběh</h4><p style="margin:0">${esc(p.story)}</p>`;
     if (factsOf(p).length) h+=`<h4>${p.c==='o'?'Co víme z matrik':'Co víme'}</h4><ul>${factsOf(p).map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
@@ -1663,6 +1664,52 @@ async function exportBook(read){
   prOpen(read?'Kniha příběhů':'Kniha příběhů – uložte jako PDF', 'size:A4 portrait;margin:14mm 0', !read, 210);
   pv.scrollTop=0;
 }
+/* samostatná HTML stránka: strom i kniha v jednom souboru, funguje bez internetu */
+async function exportHtml(){
+  await ensureAllPhotos(LAY.nodes.map(n=>n.id));
+  const o={who:'all',mem:true,docs:true,prepis:true,photos:true,lines:true,btitle:'Naše rodina'};
+  await ensureAllPhotos(bookPeople(o));
+  const tree=treePrintInner(true), book=await buildBook(o);
+  const css=document.querySelector('style').textContent;
+  const extra=`html,body{margin:0;padding:0;height:auto!important;width:auto!important;overflow:auto!important;background:#FBFAF7}
+#xbar{position:fixed;left:0;right:0;top:0;z-index:9;display:flex;gap:6px;padding:8px;background:#1E2422}
+#xbar button,#xbar input{height:38px;border:none;border-radius:10px;padding:0 12px;font:600 14px system-ui,sans-serif;background:#fff;color:#1E2422}
+#xbar button.on{background:#2D6A55;color:#fff}#xbar input{flex:1;min-width:0;font-weight:400}
+#xt{position:fixed;left:0;right:0;top:54px;bottom:0;overflow:auto;cursor:grab}
+#xw{position:relative;overflow:hidden}#xi{position:absolute;left:0;top:0;transform-origin:0 0;width:${LAY.W}px;height:${LAY.H}px}
+#xi .card{cursor:pointer}#xi .card.hit{outline:4px solid #B4602D}
+#xb{display:none;padding-top:54px}#xb .book{width:auto;max-width:760px;padding:20px 18px 60px;font-size:16px}
+#xb .book figure img{max-height:none}#xb .book .cover{padding-top:30px}
+body.kn #xt{display:none}body.kn #xb{display:block}body.kn .zm{display:none}
+@media print{#xbar{display:none}#xb{padding:0}}`;
+  const js=`(function(){
+var t=document.getElementById('xt'),w=document.getElementById('xw'),i=document.getElementById('xi'),W=${LAY.W},H=${LAY.H},k=1;
+function zoom(n){var cx=(t.scrollLeft+t.clientWidth/2)/k,cy=(t.scrollTop+t.clientHeight/2)/k;k=Math.max(.1,Math.min(2,n));
+i.style.transform='scale('+k+')';w.style.width=W*k+'px';w.style.height=H*k+'px';t.scrollLeft=cx*k-t.clientWidth/2;t.scrollTop=cy*k-t.clientHeight/2;}
+function show(b){document.body.className=b?'kn':'';document.getElementById('bt').className=b?'':'on';document.getElementById('bk').className=b?'on':'';}
+function center(c){i.querySelectorAll('.hit').forEach(function(x){x.classList.remove('hit')});c.classList.add('hit');
+t.scrollLeft=(c.offsetLeft+c.offsetWidth/2)*k-t.clientWidth/2;t.scrollTop=(c.offsetTop+c.offsetHeight/2)*k-t.clientHeight/2;}
+document.getElementById('bt').onclick=function(){show(false)};document.getElementById('bk').onclick=function(){show(true);scrollTo(0,0)};
+document.getElementById('zp').onclick=function(){zoom(k*1.25)};document.getElementById('zm').onclick=function(){zoom(k/1.25)};
+var norm=function(s){return s.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')};
+document.getElementById('xq').onkeydown=function(e){if(e.key!=='Enter')return;var q=norm(this.value.trim());if(!q)return;
+var kn=document.body.className==='kn',l=[].slice.call(document.querySelectorAll(kn?'#xb article':'#xi .card'));
+var f=l.filter(function(c){return norm((c.querySelector(kn?'h3':'b')||c).textContent).indexOf(q)>-1});
+if(!f.length){alert('Nikoho takového jsem nenašel.');return}var n=f[(this.n=(this.q===q?this.n+1:0))%f.length];this.q=q;
+if(kn)n.scrollIntoView();else center(n);this.blur()};
+var down=null,moved=false;
+t.addEventListener('mousedown',function(e){down={x:e.clientX,y:e.clientY,l:t.scrollLeft,t:t.scrollTop};moved=false;e.preventDefault()});
+addEventListener('mousemove',function(e){if(!down)return;if(Math.abs(e.clientX-down.x)+Math.abs(e.clientY-down.y)>5)moved=true;t.scrollLeft=down.l-(e.clientX-down.x);t.scrollTop=down.t-(e.clientY-down.y)});
+addEventListener('mouseup',function(){down=null});
+i.addEventListener('click',function(e){if(moved)return;var c=e.target.closest('.card');if(!c)return;var a=document.getElementById('o-'+c.getAttribute('data-id'));if(a){show(true);a.scrollIntoView();scrollBy(0,-60)}});
+show(false);zoom(.6);var me=i.querySelector('.card[data-id="${DEFAULT_ROOT[0]}"]')||i.querySelector('.card');if(me)center(me),me.classList.remove('hit');
+})();`;
+  const html=`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rodinná kronika</title><style>${css}\n${extra}</style></head><body>
+<div id="xbar"><button id="bt">Strom</button><button id="bk">Kniha</button><input id="xq" type="search" placeholder="Jméno + Enter"><button class="zm" id="zm">−</button><button class="zm" id="zp">+</button></div>
+<div id="xt"><div id="xw"><div id="xi">${tree}</div></div></div><div id="xb">${book}</div><script>${js}<\/script></body></html>`;
+  dl('rodinna-kronika.html', html, 'text/html;charset=utf-8');
+  toast('Kronika je stažená – najdete ji ve Staženích.');
+}
 /* čtení knihy přímo v aplikaci, bez tisku */
 let bookBusy=false;
 async function readBook(){
@@ -1673,19 +1720,87 @@ function openExport(){
   const dlg=document.getElementById('dlg'), bg=document.getElementById('dlgbg');
   dlg.onsubmit=e=>e.preventDefault();
   dlg.innerHTML=`<h3 class="serif" style="margin:0 0 6px">⬇ Export rodokmenu</h3>
-    <p class="meta" style="margin:0 0 12px">U stromu a knihy se otevře náhled. Klepněte na Tisk a zvolte <b>Uložit jako PDF</b>.</p>
+    <p class="meta" style="margin:0 0 12px">HTML je jeden soubor, který se dá prohlížet i bez internetu. U PDF se otevře náhled. Klepněte na Tisk a zvolte <b>Uložit jako PDF</b>.</p>
     <div style="display:flex;flex-direction:column;gap:8px">
+      <button type="button" class="btn pri" data-ex="html">🌐 Rodinná kronika – strom i kniha (HTML)</button>
       <button type="button" class="btn pri" data-ex="tree">🌳 Celý rodokmen (PDF)</button>
       <button type="button" class="btn pri" data-ex="book">📖 Kniha příběhů (PDF)</button>
       <button type="button" class="btn" data-ex="ged">💾 Data pro rodokmenové programy (GEDCOM)</button>
+      ${isAdmin()?'<button type="button" class="btn" data-ex="backup">🛟 Záloha všech dat (jen správce)</button>':''}
       <button type="button" class="btn" data-ex="">Zavřít</button></div>`;
   dlg.querySelectorAll('[data-ex]').forEach(b=>b.onclick=async()=>{ const w=b.dataset.ex;
     if (w==='ged'){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([gedcom()],{type:'text/plain;charset=utf-8'})); a.download='rodokmen.ged'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); closeDlg(); return; }
     if (!w){ closeDlg(); return; }
+    if (w==='backup'){ b.disabled=true; try { await backupAll(t=>b.textContent=t); closeDlg(); toast('Záloha je stažená. Uložte ji na bezpečné místo.'); } catch(er){ closeDlg(); toast('Záloha se nepovedla: '+er.message); } return; }
     b.disabled=true; b.textContent='Připravuji…';
-    try { await (w==='tree'?exportTree():exportBook()); closeDlg(); } catch(er){ closeDlg(); toast(er.message); } });
+    try { await (w==='html'?exportHtml():w==='tree'?exportTree():exportBook()); closeDlg(); } catch(er){ closeDlg(); toast(er.message); } });
   bg.style.display='flex';
 }
+function dl(name, text, type){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+/* ---------- narozeniny ---------- */
+function bdayList(){
+  const now=new Date(), today=new Date(now.getFullYear(), now.getMonth(), now.getDate()), l=[], bez=[];
+  for (const k in P()){ const p=P()[k]; if (!living(k)) continue;
+    const m=/^\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})/.exec(p.b||'');
+    if (!m){ bez.push(p.n); continue; }
+    const d=+m[1], mo=+m[2], y=+m[3];
+    let n=new Date(today.getFullYear(), mo-1, d); if (n<today) n=new Date(today.getFullYear()+1, mo-1, d);
+    l.push({k, name:p.n, d, mo, y, days:Math.round((n-today)/864e5), age:n.getFullYear()-y}); }
+  l.sort((a,b)=>a.days-b.days || a.name.localeCompare(b.name,'cs'));
+  return {l, bez:bez.sort((a,b)=>a.localeCompare(b,'cs'))};
+}
+const bdayWhen = n => n===0?'dnes 🎉':n===1?'zítra':`za ${n} ${n<5?'dny':'dní'}`;
+const yrs = n => `${n} ${n===1?'rok':n>1&&n<5?'roky':'let'}`;
+function bdayCsv(l){
+  const q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+  return '\ufeff'+['Jméno;Datum narození;Bude mu/jí let;Za kolik dní',
+    ...[...l].sort((a,b)=>a.mo-b.mo||a.d-b.d).map(x=>[q(x.name),`${x.d}. ${x.mo}. ${x.y}`,x.age,x.days].join(';'))].join('\r\n');
+}
+function bdayIcs(l){
+  const p2=n=>String(n).padStart(2,'0'), t=v=>v.replace(/([\\;,])/g,'\\$1').replace(/\r?\n/g,' ');
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Nase rodina//CS', ...l.flatMap(x=>{
+    const end=new Date(Date.UTC(x.y, x.mo-1, x.d+1));
+    return ['BEGIN:VEVENT',`UID:nar-${x.k}@nase-rodina`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${x.y}${p2(x.mo)}${p2(x.d)}`,
+      `DTEND;VALUE=DATE:${end.getUTCFullYear()}${p2(end.getUTCMonth()+1)}${p2(end.getUTCDate())}`,'RRULE:FREQ=YEARLY',
+      `SUMMARY:${t('🎂 '+x.name+' (nar. '+x.y+')')}`,'TRANSP:TRANSPARENT','END:VEVENT']; }), 'END:VCALENDAR',''].join('\r\n');
+}
+function openBdays(){
+  const {l,bez}=bdayList();
+  dlg.innerHTML = `<div><h4 class="serif">🎂 Narozeniny</h4><div class="sub">Žijící členové rodiny, nejbližší nahoře.</div></div>
+    <div style="display:flex;flex-direction:column;gap:9px;max-height:45vh;overflow:auto">${l.length?l.map(x=>`<div${x.days<=7?' style="color:#2D6A55"':''}><b>${esc(x.name)}</b><br><small>${x.d}. ${x.mo}. ${x.y} · ${yrs(x.age)} ${bdayWhen(x.days)}</small></div>`).join(''):'<div>Zatím nikdo nemá vyplněné celé datum narození.</div>'}
+      ${bez.length?`<details><summary>Bez celého data (${bez.length})</summary><small>${bez.map(esc).join(', ')}</small></details>`:''}</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button type="button" class="btn" id="bdics">📅 Přidat do kalendáře (.ics)</button>
+      <button type="button" class="btn" id="bdcsv">⬇ Stáhnout tabulku (Excel)</button></div>
+    <div class="dact"><button type="button" class="btn pri" id="cancel">Zavřít</button></div>`;
+  dlg.querySelector('#bdics').onclick=()=>dl('narozeniny.ics', bdayIcs(l), 'text/calendar;charset=utf-8');
+  dlg.querySelector('#bdcsv').onclick=()=>dl('narozeniny.csv', bdayCsv(l), 'text/csv;charset=utf-8');
+  dlg.querySelector('#cancel').onclick = closeDlg; dlg.onsubmit = e=>e.preventDefault(); bg.style.display='flex';
+}
+/* ---------- záloha všech dat (správce) ---------- */
+async function backupAll(progress){
+  const call=(f,a={})=>rpc(f,{p_sid:SID,...a});
+  const need=async(f,a)=>{ const r=await call(f,a); if (r===undefined) throw new Error(f); return r; };
+  progress('Zálohuji údaje…');
+  const all=await need('get_all');
+  const out={type:'nase-rodina-zaloha', version:1, at:new Date().toISOString(),
+    people:all.people, memories:all.memories, docs:all.docs, messages:await need('get_messages',{p_after:0}),
+    photos:{}, stories:[], tokens:{}, roles:all.roles||{}};
+  const ids=Object.keys(all.photos||{});
+  for (let i=0;i<ids.length;i+=10){ progress(`Fotky ${i}/${ids.length}…`); Object.assign(out.photos, await need('get_photos',{p_ids:ids.slice(i,i+10)})); }
+  for (let i=0;i<out.docs.length;i++){ progress(`Dokumenty ${i+1}/${out.docs.length}…`); out.docs[i].img=await need('get_doc_img',{p_id:out.docs[i].id}); }
+  for (const m of out.messages) if (m.img===true){ progress('Obrázky ze vzkazů…'); m.img=await need('get_msg_img',{p_id:m.id}); } else m.img=null;
+  const st=await need('list_stories');
+  for (let i=0;i<st.length;i++){ progress(`Deník ${i+1}/${st.length}…`); const x=await need('get_story',{p_id:st[i].id}); out.stories.push({...x, thumb:st[i].thumb, p:st[i].p||x.p||[]}); }
+  // jen už existující přihlašovací kódy, aby po obnově fungovaly vytištěné QR
+  out.tokens=await need('tokens_ensure',{p_ids:Object.keys(out.roles)});
+  dl(`zaloha-rodina-${out.at.slice(0,10)}.json`, JSON.stringify(out), 'application/json');
+}
+document.getElementById('bdaybtn').onclick=openBdays;
 document.getElementById('expbtn').onclick=openExport;
 document.getElementById('bookbtn').onclick=readBook;
 document.getElementById('annibtn').onclick=openAnni;
@@ -2089,7 +2204,7 @@ function renderMobile(){
   while (true){ const next=[...new Set(gen.flatMap(parentsOf))]; if (!next.length || lvl>12) break; lvl++;
     anc+=`<div class="gen"><div class="lbl">${GL[lvl]||(lvl+'. generace')}</div><div class="cards">${next.map(mcard).join('')}</div></div>`; gen=next; }
   box.innerHTML = `
-    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button><button class="btn" data-mhomes>📍 Kde bydlíme</button><button class="btn" data-manni>💍 Výročí</button><button class="btn" data-mbook>📖 Kniha</button><button class="btn" data-mexp>⬇ Export</button>${sperLink(f)?`<button class="btn" data-msper>🌳 ${S.sper?'Skrýt':'Ukázat'} rod Šperlichů</button>`:''}</div>
+    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button><button class="btn" data-mhomes>📍 Kde bydlíme</button><button class="btn" data-manni>💍 Výročí</button><button class="btn" data-mbday>🎂 Narozeniny</button><button class="btn" data-mbook>📖 Kniha</button><button class="btn" data-mexp>⬇ Export</button>${sperLink(f)?`<button class="btn" data-msper>🌳 ${S.sper?'Skrýt':'Ukázat'} rod Šperlichů</button>`:''}</div>
     ${par.length?`<div class="msec">Rodiče</div><div class="mgrid">${par.map(mcard).join('')}</div><div class="marrow">↓</div>`:''}
     <div class="mfocus" data-mopen="${f}">${`<span class="av" style="${ph?`background-image:url(${ph})`:`background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`}">${ph?'':esc(initials(p.n))}</span>`}
       <div style="min-width:0;flex:1"><h2 class="serif" style="margin:0">${esc(p.n)}</h2><div class="meta">${esc(sub(f))}</div><div class="meta" style="color:#2D6A55;font-weight:600;margin-top:4px">Klepněte pro detail ›</div></div>
@@ -2103,11 +2218,12 @@ function renderMobile(){
 }
 document.getElementById('mview').addEventListener('click', e=>{
   const wp=e.target.closest('.wph'); if (wp){ openViewer(+wp.dataset.wdoc); return; }
-  const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd],[data-msper],[data-mexp],[data-mbook],[data-manni],[data-mhomes]'); if (!b) return;
+  const b=e.target.closest('[data-mf],[data-mopen],[data-mme],[data-mstd],[data-msper],[data-mexp],[data-mbook],[data-manni],[data-mhomes],[data-mbday]'); if (!b) return;
   if (b.hasAttribute('data-mhomes')){ openHomes(); return; }
   if (b.hasAttribute('data-manni')){ openAnni(); return; }
   if (b.hasAttribute('data-mbook')){ readBook(); return; }
   if (b.hasAttribute('data-mexp')){ openExport(); return; }
+  if (b.hasAttribute('data-mbday')){ openBdays(); return; }
   if (b.hasAttribute('data-msper')){ S.sper=!S.sper; if (!ex(S.mfocus)) S.mfocus='ps1'; if (S.root.some(r=>!ex(r))) S.root=DEFAULT_ROOT.slice(); render(); renderMobile(); return; }
   if (b.dataset.mf){ S.mfocus=b.dataset.mf; save(); renderMobile(); document.getElementById('mview').scrollTop=0; return; }
   if (b.hasAttribute('data-mme')){ S.mfocus=D.me; save(); renderMobile(); return; }

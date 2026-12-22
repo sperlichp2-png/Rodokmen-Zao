@@ -1240,7 +1240,9 @@ function docPeopleChoices(k, pre){
 const petImg = (f,max) => new Promise(res=>{ const img=new Image(), url=URL.createObjectURL(f); img.onload=()=>{ const r=Math.min(1,max/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*r); c.height=Math.round(img.height*r); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg',0.86)); }; img.onerror=()=>res(null); img.src=url; });
 /* ---------- svatby a výročí ---------- */
 const ANNI = {1:'papírová',5:'dřevěná',10:'cínová',15:'křišťálová',20:'porcelánová',25:'stříbrná',30:'perlová',35:'korálová',40:'rubínová',45:'safírová',50:'zlatá',55:'smaragdová',60:'diamantová'};
-const wedDate = (a,b) => ((P()[a]||{}).wed||{})[b] || ((P()[b]||{}).wed||{})[a] || '';
+const pairDate = (f,a,b) => ((P()[a]||{})[f]||{})[b] || ((P()[b]||{})[f]||{})[a] || '';
+const wedDate = (a,b) => pairDate('wed',a,b);
+const metDate = (a,b) => pairDate('met',a,b);
 const roky = n => n===1?'rok':n>=2&&n<=4?'roky':'let';
 const dni = n => n===1?'den':n>=2&&n<=4?'dny':'dní';
 function nextAnni(date){
@@ -1250,36 +1252,40 @@ function nextAnni(date){
   if (y<=+m[3]) return null;
   return {n:y-+m[3], days:Math.round((t-now)/864e5), date:`${+m[1]}. ${+m[2]}.`};
 }
-function anniText(a){ return `${a.days===0?'Dnes':a.days===1?'Zítra':`Za ${a.days} ${dni(a.days)}`} (${a.date}) to bude ${a.n} ${roky(a.n)}${ANNI[a.n]?` – ${ANNI[a.n]} svatba`:''}`; }
+function anniText(a, met){ return `${a.days===0?'Dnes':a.days===1?'Zítra':`Za ${a.days} ${dni(a.days)}`} (${a.date}) to bude ${a.n} ${roky(a.n)}${met?' od seznámení':ANNI[a.n]?` – ${ANNI[a.n]} svatba`:' od svatby'}`; }
 function wedSection(k){
   const ps=partnersOf(k).filter(ex); if (!ps.length) return '';
-  return `<div class="sec"><h3>Manželství</h3>${ps.map(x=>{ const d=wedDate(k,x), a=living(k)&&living(x)?nextAnni(d):null;
-    return `<div style="margin-bottom:10px"><b>💍 ${esc(short(x))}</b>${d?`<br>Sňatek: ${esc(d)}`:''}${a?`<br><small>${anniText(a)}</small>`:''}${canWrite()?`<div style="margin-top:6px"><button type="button" class="btn" style="font-size:13px" data-wedit="${x}">${d?'Upravit datum':'Doplnit datum sňatku'}</button></div>`:''}</div>`; }).join('')}</div>`;
+  return `<div class="sec"><h3>Vztah a výročí</h3>${ps.map(x=>{ const w=wedDate(k,x), m=metDate(k,x), both=living(k)&&living(x);
+    const line=(icon,label,d,met)=>{ if (!d) return ''; const a=both?nextAnni(d):null; return `<br>${icon} ${label}: ${esc(d)}${a?`<br><small>${anniText(a,met)}</small>`:''}`; };
+    return `<div style="margin-bottom:10px"><b>${esc(short(x))}</b>${line('💞','Seznámení',m,true)}${line('💍','Sňatek',w,false)}${canWrite()?`<div style="margin-top:6px"><button type="button" class="btn" style="font-size:13px" data-wedit="${x}">${w||m?'Upravit data':'Doplnit data'}</button></div>`:''}</div>`; }).join('')}</div>`;
 }
 function openWed(a,b){
   dlg.innerHTML = `
-    <div><h4 class="serif">Datum sňatku</h4><div class="sub">${esc(P()[a].n)} a ${esc(P()[b].n)}</div></div>
-    <label class="fld">Datum<input id="wdate" value="${esc(wedDate(a,b))}" placeholder="např. 14. 6. 2019 nebo jen 2019" maxlength="20"></label>
+    <div><h4 class="serif">Seznámení a sňatek</h4><div class="sub">${esc(P()[a].n)} a ${esc(P()[b].n)}</div></div>
+    <label class="fld">💞 Datum seznámení<input id="mdate" value="${esc(metDate(a,b))}" placeholder="např. 14. 6. 2015 nebo jen 2015" maxlength="20"></label>
+    <label class="fld">💍 Datum sňatku<input id="wdate" value="${esc(wedDate(a,b))}" placeholder="pokud byla svatba" maxlength="20"></label>
     <div class="dact"><button type="button" class="btn" id="cancel">Zrušit</button><button class="btn pri" id="wsave">Uložit</button></div>`;
   dlg.querySelector('#cancel').onclick = closeDlg;
   dlg.onsubmit = async e=>{
     e.preventDefault();
-    let v=dlg.querySelector('#wdate').value.trim();
-    const m=/^(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})$/.exec(v);
-    if (m){ const t=new Date(+m[3], m[2]-1, +m[1]); if (t.getMonth()!==m[2]-1 || t>new Date()){ toast('Takové datum nejde.'); return; } v=`${+m[1]}. ${+m[2]}. ${m[3]}`; }
-    else if (v && !/^\d{4}$/.test(v)){ toast('Napište datum jako 14. 6. 2019, nebo jen rok.'); return; }
-    const set=(x,y,val)=>{ const w={...(P()[x].wed||{})}; if (val) w[y]=val; else delete w[y]; if (Object.keys(w).length) P()[x].wed=w; else delete P()[x].wed; };
-    try { await commit(()=>{ set(a,b,v); set(b,a,v); }); closeDlg(); render(); toast('Uloženo. 💍'); } catch(er){}
+    const read=id=>{ let v=dlg.querySelector(id).value.trim();
+      const m=/^(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})$/.exec(v);
+      if (m){ const t=new Date(+m[3], m[2]-1, +m[1]); if (t.getMonth()!==m[2]-1 || t>new Date()) return null; return `${+m[1]}. ${+m[2]}. ${m[3]}`; }
+      return !v || /^\d{4}$/.test(v) ? v : null; };
+    const w=read('#wdate'), mt=read('#mdate');
+    if (w===null || mt===null){ toast('Napište datum jako 14. 6. 2019, nebo jen rok.'); return; }
+    const set=(f,x,y,val)=>{ const o={...(P()[x][f]||{})}; if (val) o[y]=val; else delete o[y]; if (Object.keys(o).length) P()[x][f]=o; else delete P()[x][f]; };
+    try { await commit(()=>{ for (const [f,v] of [['wed',w],['met',mt]]){ set(f,a,b,v); set(f,b,a,v); } }); closeDlg(); render(); toast('Uloženo. 💞'); } catch(er){}
   };
   bg.style.display='flex';
 }
 function openAnni(){
   const seen=new Set(), l=[];
   for (const a in P()) for (const b of partnersOf(a)){ const key=[a,b].sort().join('+'); if (seen.has(key)||!ex(a)||!ex(b)) continue; seen.add(key);
-    const d=wedDate(a,b); if (!d) continue; const n=living(a)&&living(b)?nextAnni(d):null; l.push({a,b,d,n}); }
+    for (const [d,met] of [[metDate(a,b),true],[wedDate(a,b),false]]){ if (!d) continue; const n=living(a)&&living(b)?nextAnni(d):null; l.push({a,b,d,n,met}); } }
   l.sort((x,y)=>(x.n?x.n.days:999)-(y.n?y.n.days:999));
-  dlg.innerHTML = `<div><h4 class="serif">💍 Svatby a výročí</h4><div class="sub">Nejbližší výročí jsou nahoře.</div></div>
-    <div style="display:flex;flex-direction:column;gap:10px;max-height:55vh;overflow:auto">${l.length?l.map(x=>`<div><b>${esc(short(x.a))} a ${esc(short(x.b))}</b><br><small>Sňatek: ${esc(x.d)}</small>${x.n?`<br>${anniText(x.n)}`:''}</div>`).join(''):'<div>Zatím není zadané žádné datum. Klepněte na člověka a v části Manželství dejte „Doplnit datum sňatku“.</div>'}</div>
+  dlg.innerHTML = `<div><h4 class="serif">💞 Výročí</h4><div class="sub">Nejbližší výročí jsou nahoře.</div></div>
+    <div style="display:flex;flex-direction:column;gap:10px;max-height:55vh;overflow:auto">${l.length?l.map(x=>`<div><b>${esc(short(x.a))} a ${esc(short(x.b))}</b><br><small>${x.met?'💞 Seznámení':'💍 Sňatek'}: ${esc(x.d)}</small>${x.n?`<br>${anniText(x.n,x.met)}`:''}</div>`).join(''):'<div>Zatím není zadané žádné datum. Klepněte na člověka a v části Vztah a výročí dejte „Doplnit data“.</div>'}</div>
     <div class="dact"><button type="button" class="btn pri" id="cancel">Zavřít</button></div>`;
   dlg.querySelector('#cancel').onclick = closeDlg; dlg.onsubmit = e=>e.preventDefault(); bg.style.display='flex';
 }
@@ -1462,7 +1468,7 @@ async function buildBook(o){
     const mem=o.mem?D.memories.filter(m=>m.p===k):[];
     const docs=o.docs?docsOf(k).filter(d=>docImgs[d.id]):[];
     let h=`<article class="${(p.facts||[]).join('').length+mem.map(m=>m.text).join('').length>2500||docs.length?'long':''}"><div class="hd">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div><h3>${esc(p.n)}</h3>${life?`<div class="life">${life}</div>`:''}</div></div>
-      <div class="brel">Rodiče: ${names(parentsOf(k))} · Partner: ${names(partnersOf(k))} · Děti: ${names(childrenOf(k))}${partnersOf(k).filter(x=>ex(x)&&wedDate(k,x)).map(x=>`<br>Sňatek: ${esc(wedDate(k,x))} (${names([x])})`).join('')}</div>`;
+      <div class="brel">Rodiče: ${names(parentsOf(k))} · Partner: ${names(partnersOf(k))} · Děti: ${names(childrenOf(k))}${partnersOf(k).filter(x=>ex(x)&&wedDate(k,x)).map(x=>`<br>Sňatek: ${esc(wedDate(k,x))} (${names([x])})`).join('')}${partnersOf(k).filter(x=>ex(x)&&metDate(k,x)).map(x=>`<br>Seznámení: ${esc(metDate(k,x))} (${names([x])})`).join('')}</div>`;
     if (p.story) h+=`<h4>Příběh</h4><p style="margin:0">${esc(p.story)}</p>`;
     if (factsOf(p).length) h+=`<h4>${p.c==='o'?'Co víme z matrik':'Co víme'}</h4><ul>${factsOf(p).map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
     if (petsOf(k).length) h+=`<h4>Mazlíčci</h4><ul>${petsOf(k).map(x=>`<li>${PETK[x.k]||'🐾'} ${esc(x.n)}${petLife(x)?' ('+esc(petLife(x))+')':''}</li>`).join('')}</ul>`;
@@ -1806,7 +1812,7 @@ function toast(msg, act, fn){
 window.addEventListener('resize', ()=>{});
 
 /* ---------- přihlášení a start ---------- */
-const FIELD = {n:'Jméno', maiden:'Rozená', b:'Narození', bp:'Místo narození', d:'Úmrtí', occ:'Povolání', alive:'Žije', sex:'Pohlaví', pets:'Mazlíčci', wed:'Datum sňatku'};
+const FIELD = {n:'Jméno', maiden:'Rozená', b:'Narození', bp:'Místo narození', d:'Úmrtí', occ:'Povolání', alive:'Žije', sex:'Pohlaví', pets:'Mazlíčci', wed:'Datum sňatku', met:'Datum seznámení'};
 const fmtv = v => v===null||v===undefined||v==='' ? '—' : v===true ? 'ano' : v===false ? 'ne' : Array.isArray(v) ? (v.map(x=>x&&x.n||x).join(', ')||'—') : typeof v==='object' ? (Object.values(v).join(', ')||'—') : String(v);
 const DEVICE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'telefon' : 'počítač';
 let pairTimer=null;

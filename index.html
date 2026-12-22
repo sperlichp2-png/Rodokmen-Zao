@@ -541,6 +541,8 @@ async function docImg(id, el){
 const WPH={};
 const wedPhoto=(a,b)=>(D.docs||[]).find(d=>/^Svatební fot/i.test(d.title||'')&&(d.p||[]).includes(a)&&(d.p||[]).includes(b));
 function fillWed(root){ root.querySelectorAll('.wph[data-wdoc]').forEach(async el=>{ const id=+el.dataset.wdoc, src=WPH[id]||await docImg(id); if (src){ WPH[id]=src; el.style.backgroundImage=`url(${src})`; } }); }
+/* interní poznámky z přípravy dat se rodině neukazují */
+const factsOf = p => (p.facts||[]).filter(f=>!/^Žijící osoba – při sdílení/.test(f));
 const docsOf = k => (D.docs||[]).filter(d=>(d.p||[]).includes(k));
 async function reload(){
   const d = await rpc('get_all', {p_sid: SID});
@@ -926,7 +928,7 @@ function renderPanel(){
       </div>
     </div>` : ''}
     ${p.story?`<div class="sec"><h3>Příběh</h3><div class="story">${esc(p.story)}</div></div>`:''}
-    ${(p.facts||[]).length?`<details><summary>${p.c==="o"?"Co víme z matrik":"Co víme"} (${p.facts.length})</summary><ul>${p.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></details>`:''}
+    ${factsOf(p).length?`<details><summary>${p.c==="o"?"Co víme z matrik":"Co víme"} (${factsOf(p).length})</summary><ul>${factsOf(p).map(f=>`<li>${esc(f)}</li>`).join('')}</ul></details>`:''}
     ${docsOf(k).length||canWrite()?`<div class="sec" id="docsec"><h3>Dokumenty a matriky</h3>
       ${docsOf(k).length?`<div class="docs">${docsOf(k).map(d=>`<button type="button" class="doc" data-doc="${d.id}"><img data-docimg="${d.id}" alt=""><span>${esc(d.title||'Dokument')}</span></button>`).join('')}</div>`:'<div class="meta" style="font-size:13px">Zatím žádné. Sem patří skeny z matrik, staré listiny a dokumenty.</div>'}
       ${canWrite()?`<div style="margin-top:10px"><button type="button" class="btn" id="docadd">📄 Přidat dokument</button></div>`:''}
@@ -1337,7 +1339,7 @@ async function buildBook(o){
     let h=`<article class="${(p.facts||[]).join('').length+mem.map(m=>m.text).join('').length>2500||docs.length?'long':''}"><div class="hd">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div><h3>${esc(p.n)}</h3>${life?`<div class="life">${life}</div>`:''}</div></div>
       <div class="brel">Rodiče: ${names(parentsOf(k))} · Partner: ${names(partnersOf(k))} · Děti: ${names(childrenOf(k))}</div>`;
     if (p.story) h+=`<h4>Příběh</h4><p style="margin:0">${esc(p.story)}</p>`;
-    if ((p.facts||[]).length) h+=`<h4>${p.c==='o'?'Co víme z matrik':'Co víme'}</h4><ul>${p.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
+    if (factsOf(p).length) h+=`<h4>${p.c==='o'?'Co víme z matrik':'Co víme'}</h4><ul>${factsOf(p).map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
     if (mem.length) h+=`<h4>Vzpomínky rodiny</h4>${mem.map(m=>`<div class="mem">${esc(plainText(m.text))}<small>— ${esc(ex(m.who)?P()[m.who].n:'?')}, ${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div>`).join('')}`;
     if (docs.length){ h+=`<h4>Dokumenty</h4>`; for (const d of docs){
       if (shownDocs.has(d.id)){ h+=`<p style="font:9pt Inter,system-ui,sans-serif;color:#5E6863;margin:1mm 0">📄 ${esc(d.title||'Dokument')} – je uveden výše u: ${names((d.p||[]).filter(x=>x!==k && shownDocs.has(d.id)).slice(0,1))}</p>`; continue; }

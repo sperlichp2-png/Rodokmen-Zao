@@ -67,6 +67,7 @@ header{height:60px;background:#fff;border-bottom:1px solid var(--line);display:f
 .amenu svg{width:22px;height:22px;flex:none}
 .wph{border:3px solid var(--g);border-radius:50%;width:56px;height:56px;padding:0;cursor:pointer;background:var(--gl) 50% 18%/cover no-repeat;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .wph.onj{position:absolute;z-index:3}
+.divmark{position:absolute;z-index:3;width:20px;height:20px;border-radius:50%;background:#fff;border:1px solid var(--line);font-size:13px;line-height:18px;text-align:center;color:#5E6863}
 .wph.sm{width:34px;height:34px;border-width:2px}
 .mwph{display:block;width:120px;height:120px;margin:10px auto 0}
 .ring{position:absolute;width:44px;height:26px;border-radius:13px;background:var(--g);color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center}
@@ -77,6 +78,7 @@ header{height:60px;background:#fff;border-bottom:1px solid var(--line);display:f
 #legend{position:absolute;right:16px;bottom:16px;display:flex;gap:14px;font-size:12px;color:var(--mut2);z-index:4;background:rgba(245,243,238,.9);padding:6px 10px;border-radius:10px;flex-wrap:wrap}
 #legend span{display:flex;align-items:center;gap:5px}
 #legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+@media (max-width:1750px){ #legend{bottom:66px} }
 aside{width:390px;flex:none;background:#fff;border-left:1px solid var(--line);overflow-y:auto;position:relative;z-index:6}
 .pn{padding:22px 24px 30px;display:flex;flex-direction:column;gap:18px}
 .phead{display:flex;gap:14px;align-items:center}
@@ -493,7 +495,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
 </div></div>
 <div class="loading" id="loading">Načítám rodokmen…</div>
 <div id="dlgbg"><form id="dlg" autocomplete="off"></form></div>
-<div id="viewer"><div class="vbar"><b id="vtitle"></b><button type="button" id="vtxt" title="Přepis">📝 Přepis</button><button type="button" id="vout" title="Oddálit">−</button><button type="button" id="vin" title="Přiblížit">+</button><button type="button" id="vfit" title="Celý list">⤢</button><button type="button" id="vclose" title="Zavřít">✕</button></div>
+<div id="viewer"><div class="vbar"><b id="vtitle"></b><button type="button" id="vrot" title="Otočit fotku" aria-label="Otočit fotku" style="display:none">⟳</button><button type="button" id="vtxt" title="Přepis">📝 Přepis</button><button type="button" id="vout" title="Oddálit">−</button><button type="button" id="vin" title="Přiblížit">+</button><button type="button" id="vfit" title="Celý list">⤢</button><button type="button" id="vclose" title="Zavřít">✕</button></div>
 <div class="vstage" id="vstage"><img id="vimg" alt=""><div id="vtext" style="display:none;position:absolute;right:0;top:0;bottom:0;width:min(440px,100%);background:#FAF7F2;color:#222;overflow:auto;padding:16px 18px;font-size:14.5px;line-height:1.55;white-space:pre-wrap;box-shadow:-8px 0 24px rgba(0,0,0,.4);touch-action:pan-y;cursor:auto"></div></div><div class="vfoot" id="vfoot"></div></div>
 <div id="toast"></div>
 <input type="file" id="file" accept="image/*" hidden>
@@ -559,7 +561,7 @@ async function docImg(id, el){
 }
 /* svatební fotka páru: dokument s názvem „Svatební foto…“ přiřazený oběma */
 const WPH={};
-const wedPhoto=(a,b)=>(D.docs||[]).find(d=>/^Svatební fot/i.test(d.title||'')&&(d.p||[]).includes(a)&&(d.p||[]).includes(b));
+const wedPhoto=(a,b)=>(D.docs||[]).find(d=>!divDate(a,b)&&/^Svatební fot/i.test(d.title||'')&&(d.p||[]).includes(a)&&(d.p||[]).includes(b));
 function fillWed(root){ root.querySelectorAll('.wph[data-wdoc]').forEach(async el=>{ const id=+el.dataset.wdoc, src=WPH[id]||await docImg(id); if (src){ WPH[id]=src; el.style.backgroundImage=`url(${src})`; } }); }
 /* interní poznámky z přípravy dat se rodině neukazují */
 const factsOf = p => (p.facts||[]).filter(f=>!/^Žijící osoba – při sdílení/.test(f)).map(f=>f.replace(/\s*\(rodinná tradice\)/gi,''));
@@ -739,9 +741,9 @@ function layout(){
       let d=''; l.pys.forEach(y=>d+=`M${xr} ${sh(y)}H${xm}`); d+=`M${xm} ${sh(lo)}V${sh(hi)}`; l.tys.forEach(y=>d+=`M${xm} ${sh(y)}H${xc}`);
       paths.push({d, dash:l.hyp});
     } else if (l.kind==='sp'){
-      const x = X(l.d)+CW; paths.push({d:`M${x} ${sh(l.y1)}H${x+8}V${sh(l.y2)}H${x}`});
+      const x = X(l.d)+CW; paths.push({d:`M${x} ${sh(l.y1)}H${x+8}V${sh(l.y2)}H${x}`, dash:!!divDate(l.a,l.b)});
     } else if (l.kind==='dsp'){
-      paths.push({d:`M${l.x} ${sh(l.y1)}V${sh(l.y2)}H${l.x+9}`});
+      paths.push({dash:!!divDate(l.a,l.b), d:`M${l.x} ${sh(l.y1)}V${sh(l.y2)}H${l.x+9}`});
     } else if (l.kind==='desc'){
       const xm = l.x2-18; const lo=Math.min(l.y,...l.ys), hi=Math.max(l.y,...l.ys);
       let d=`M${l.x1} ${sh(l.y)}H${xm}M${xm} ${sh(lo)}V${sh(hi)}`; l.ys.forEach(y=>d+=`M${xm} ${sh(y)}H${l.x2}`); paths.push({d});
@@ -772,7 +774,7 @@ function render(){
   let h = LAY.labels.map(l=>`<div class="collabel" style="left:${l.x}px;top:22px">${esc(l.t)}</div>`).join('');
   const wd = LAY.ring && wedPhoto(...S.root.filter(ex).slice(0,2));
   if (wd) h += `<button type="button" class="wph onj" data-wdoc="${wd.id}" style="left:${LAY.ring.x+22-28}px;top:${LAY.ring.y+13-28}px" title="Svatební fotka – zvětšit" aria-label="Svatební fotka"></button>`;
-  else if (LAY.ring) h += `<div class="ring" style="left:${LAY.ring.x}px;top:${LAY.ring.y}px" title="manželé">∞</div>`;
+  else if (LAY.ring) h += `<div class="ring" style="left:${LAY.ring.x}px;top:${LAY.ring.y}px" title="${rootDiv()?'rozvedeni':'manželé'}">${rootDiv()?'⚮':'∞'}</div>`;
   for (const n of LAY.nodes){
     const p=P()[n.id], dead=!living(n.id);
     const ML = myLine();
@@ -794,6 +796,7 @@ function render(){
       <button data-add="sibling" role="menuitem">${ICON.sibling}Sourozence</button></div>`;
   }
   for (const c of LAY.weds){ const w=wedPhoto(c.a,c.b); if (w) h+=`<button type="button" class="wph onj sm" data-wdoc="${w.id}" style="left:${c.x-17}px;top:${c.y-17}px" title="Svatební fotka – zvětšit" aria-label="Svatební fotka"></button>`; }
+  for (const c of LAY.weds) if (divDate(c.a,c.b)) h+=`<span class="divmark" style="left:${c.x-10}px;top:${c.y-10}px" title="rozvedeni">⚮</span>`;
   cards.innerHTML = h; fillWed(cards);
   renderRootChip(); renderPanel();
 }
@@ -1200,6 +1203,7 @@ async function openViewer(id){
     ${mine?`<button type="button" class="pc" id="vedit">upravit</button><button type="button" class="pc" id="vdel" style="color:#F3A9A9">smazat</button>`:''}${zletNote(d)?`<span style="flex-basis:100%">💡 ${zletNote(d)}</span>`:''}`;
   const vt=document.getElementById('vtext'); vt.textContent=d.text||''; vt.style.display='none';
   document.getElementById('vtxt').style.display=d.text?'':'none';
+  V.pk=null; document.getElementById('vrot').style.display=mine?'':'none';
   vimg.removeAttribute('src'); viewer.style.display='flex';
   vimg.onload=vFit; const src=await docImg(id); if (src) vimg.src=src; else toast('Dokument se nepodařilo načíst.');
 }
@@ -1208,8 +1212,28 @@ function openPhoto(k){
   document.getElementById('vtitle').textContent=P()[k].n;
   document.getElementById('vfoot').innerHTML='';
   document.getElementById('vtext').style.display='none'; document.getElementById('vtxt').style.display='none';
+  V.pk=k; const may=canWrite()&&(isAdmin()||k===D.me||!living(k)||parentsOf(k).includes(D.me));
+  document.getElementById('vrot').style.display=may?'':'none';
   vimg.removeAttribute('src'); viewer.style.display='flex'; vimg.onload=vFit; vimg.src=src;
 }
+/* otočení o 90° doprava – rovnou uloží */
+const rot90 = src => new Promise((res,rej)=>{ const img=new Image(); img.onload=()=>{ const c=document.createElement('canvas'); c.width=img.height; c.height=img.width; const x=c.getContext('2d'); x.translate(c.width,0); x.rotate(Math.PI/2); x.drawImage(img,0,0); res(c.toDataURL('image/jpeg',0.92)); }; img.onerror=()=>rej(new Error(ERR.spatny_obrazek)); img.src=src; });
+document.getElementById('vrot').onclick=async e=>{
+  const btn=e.currentTarget; if (!vimg.getAttribute('src')) return; btn.disabled=true;
+  try {
+    const data=await rot90(vimg.src);
+    if (V.pk){ const k=V.pk; await rpc('set_photo',{p_sid:SID,p_person:k,p_data:data}); const v=Math.floor(Date.now()/1000); D.photos[k]=v; PH[k]={v,d:data}; idbPut(k+'@'+v,data); render(); openPhoto(k); }
+    else {
+      const d=(D.docs||[]).find(x=>x.id===V.id); if (!d) return;
+      const id=await rpc('add_doc',{p_sid:SID,p_people:d.p,p_title:d.title||'',p_img:data}); idbPut('d'+id,data);
+      if (d.text) await rpc('edit_doc',{p_sid:SID,p_id:id,p_title:d.title||'',p_people:d.p,p_text:d.text});
+      await rpc('delete_item',{p_sid:SID,p_kind:'doc',p_id:d.id}); delete WPH[d.id];
+      await reload(); render(); await openViewer(id);
+    }
+    toast('Otočeno.');
+  } catch(er){ toast(er.message); }
+  btn.disabled=false;
+};
 function closeViewer(){ viewer.style.display='none'; V.id=null; }
 document.getElementById('vclose').onclick=closeViewer;
 document.getElementById('vin').onclick=()=>vZoom(1.4);
@@ -1242,7 +1266,10 @@ const petImg = (f,max) => new Promise(res=>{ const img=new Image(), url=URL.crea
 const ANNI = {1:'papírová',5:'dřevěná',10:'cínová',15:'křišťálová',20:'porcelánová',25:'stříbrná',30:'perlová',35:'korálová',40:'rubínová',45:'safírová',50:'zlatá',55:'smaragdová',60:'diamantová'};
 const pairDate = (f,a,b) => ((P()[a]||{})[f]||{})[b] || ((P()[b]||{})[f]||{})[a] || '';
 const wedDate = (a,b) => pairDate('wed',a,b);
+const rootDiv = () => { const r=S.root.filter(ex); return r.length>1 && !!divDate(r[0],r[1]); };
 const metDate = (a,b) => pairDate('met',a,b);
+const divDate = (a,b) => pairDate('div',a,b);
+const divText = d => d==='ano' ? '' : ' '+d;
 const roky = n => n===1?'rok':n>=2&&n<=4?'roky':'let';
 const dni = n => n===1?'den':n>=2&&n<=4?'dny':'dní';
 function nextAnni(date){
@@ -1255,15 +1282,17 @@ function nextAnni(date){
 function anniText(a, met){ return `${a.days===0?'Dnes':a.days===1?'Zítra':`Za ${a.days} ${dni(a.days)}`} (${a.date}) to bude ${a.n} ${roky(a.n)}${met?' od seznámení':ANNI[a.n]?` – ${ANNI[a.n]} svatba`:' od svatby'}`; }
 function wedSection(k){
   const ps=partnersOf(k).filter(ex); if (!ps.length) return '';
-  return `<div class="sec"><h3>Vztah a výročí</h3>${ps.map(x=>{ const w=wedDate(k,x), m=metDate(k,x), both=living(k)&&living(x);
+  return `<div class="sec"><h3>Vztah a výročí</h3>${ps.map(x=>{ const w=wedDate(k,x), m=metDate(k,x), dv=divDate(k,x), both=!dv&&living(k)&&living(x);
     const line=(icon,label,d,met)=>{ if (!d) return ''; const a=both?nextAnni(d):null; return `<br>${icon} ${label}: ${esc(d)}${a?`<br><small>${anniText(a,met)}</small>`:''}`; };
-    return `<div style="margin-bottom:10px"><b>${esc(short(x))}</b>${line('💞','Seznámení',m,true)}${line('💍','Sňatek',w,false)}${canWrite()?`<div style="margin-top:6px"><button type="button" class="btn" style="font-size:13px" data-wedit="${x}">${w||m?'Upravit data':'Doplnit data'}</button></div>`:''}</div>`; }).join('')}</div>`;
+    return `<div style="margin-bottom:10px"><b>${esc(short(x))}</b>${line('💞','Seznámení',m,true)}${line('💍','Sňatek',w,false)}${dv?`<br>⚮ Rozvedeni${esc(divText(dv))}`:''}${canWrite()?`<div style="margin-top:6px"><button type="button" class="btn" style="font-size:13px" data-wedit="${x}">${w||m||dv?'Upravit vztah':'Doplnit data'}</button></div>`:''}</div>`; }).join('')}</div>`;
 }
 function openWed(a,b){
   dlg.innerHTML = `
-    <div><h4 class="serif">Seznámení a sňatek</h4><div class="sub">${esc(P()[a].n)} a ${esc(P()[b].n)}</div></div>
+    <div><h4 class="serif">Vztah a výročí</h4><div class="sub">${esc(P()[a].n)} a ${esc(P()[b].n)}</div></div>
     <label class="fld">💞 Datum seznámení<input id="mdate" value="${esc(metDate(a,b))}" placeholder="např. 14. 6. 2015 nebo jen 2015" maxlength="20"></label>
     <label class="fld">💍 Datum sňatku<input id="wdate" value="${esc(wedDate(a,b))}" placeholder="pokud byla svatba" maxlength="20"></label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="dchk" ${divDate(a,b)?'checked':''}> ⚮ Rozvedeni (nebo rozešlí)</label>
+    <label class="fld">Datum rozvodu (nepovinné)<input id="ddate" value="${esc(divDate(a,b)==='ano'?'':divDate(a,b))}" placeholder="např. 2018" maxlength="20"></label>
     <div class="dact"><button type="button" class="btn" id="cancel">Zrušit</button><button class="btn pri" id="wsave">Uložit</button></div>`;
   dlg.querySelector('#cancel').onclick = closeDlg;
   dlg.onsubmit = async e=>{
@@ -1272,16 +1301,18 @@ function openWed(a,b){
       const m=/^(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})$/.exec(v);
       if (m){ const t=new Date(+m[3], m[2]-1, +m[1]); if (t.getMonth()!==m[2]-1 || t>new Date()) return null; return `${+m[1]}. ${+m[2]}. ${m[3]}`; }
       return !v || /^\d{4}$/.test(v) ? v : null; };
-    const w=read('#wdate'), mt=read('#mdate');
-    if (w===null || mt===null){ toast('Napište datum jako 14. 6. 2019, nebo jen rok.'); return; }
+    const w=read('#wdate'), mt=read('#mdate'), dd=read('#ddate');
+    const dv = dlg.querySelector('#dchk').checked || dd ? (dd||'ano') : '';
+    if (w===null || mt===null || dd===null){ toast('Napište datum jako 14. 6. 2019, nebo jen rok.'); return; }
     const set=(f,x,y,val)=>{ const o={...(P()[x][f]||{})}; if (val) o[y]=val; else delete o[y]; if (Object.keys(o).length) P()[x][f]=o; else delete P()[x][f]; };
-    try { await commit(()=>{ for (const [f,v] of [['wed',w],['met',mt]]){ set(f,a,b,v); set(f,b,a,v); } }); closeDlg(); render(); toast('Uloženo. 💞'); } catch(er){}
+    try { await commit(()=>{ for (const [f,v] of [['wed',w],['met',mt],['div',dv]]){ set(f,a,b,v); set(f,b,a,v); } }); closeDlg(); render(); toast('Uloženo. 💞'); } catch(er){}
   };
   bg.style.display='flex';
 }
 function openAnni(){
   const seen=new Set(), l=[];
   for (const a in P()) for (const b of partnersOf(a)){ const key=[a,b].sort().join('+'); if (seen.has(key)||!ex(a)||!ex(b)) continue; seen.add(key);
+    if (divDate(a,b)) continue;
     for (const [d,met] of [[metDate(a,b),true],[wedDate(a,b),false]]){ if (!d) continue; const n=living(a)&&living(b)?nextAnni(d):null; l.push({a,b,d,n,met}); } }
   l.sort((x,y)=>(x.n?x.n.days:999)-(y.n?y.n.days:999));
   dlg.innerHTML = `<div><h4 class="serif">💞 Výročí</h4><div class="sub">Nejbližší výročí jsou nahoře.</div></div>
@@ -1379,7 +1410,7 @@ function treePrintInner(photos){
   h+=LAY.labels.map(l=>`<div class="collabel" style="left:${l.x}px;top:22px">${esc(l.t)}</div>`).join('');
   const wd = LAY.ring && photos && wedPhoto(...S.root.filter(ex).slice(0,2));
   if (wd && WPH[wd.id]) h+=`<div class="wph onj" style="left:${LAY.ring.x+22-28}px;top:${LAY.ring.y+13-28}px;background-image:url(${WPH[wd.id]})"></div>`;
-  else if (LAY.ring) h+=`<div class="ring" style="left:${LAY.ring.x}px;top:${LAY.ring.y}px">∞</div>`;
+  else if (LAY.ring) h+=`<div class="ring" style="left:${LAY.ring.x}px;top:${LAY.ring.y}px">${rootDiv()?'⚮':'∞'}</div>`;
   const small = photos ? LAY.weds.map(c=>{ const w=wedPhoto(c.a,c.b); return w&&WPH[w.id] ? `<div class="wph onj sm" style="left:${c.x-17}px;top:${c.y-17}px;background-image:url(${WPH[w.id]})"></div>` : ''; }).join('') : '';
   for (const n of LAY.nodes){ const p=P()[n.id], dead=!living(n.id), ph=photos?phUrl(n.id):'';
     const av = ph ? `background-image:url(${ph})` : `background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`;
@@ -1468,7 +1499,7 @@ async function buildBook(o){
     const mem=o.mem?D.memories.filter(m=>m.p===k):[];
     const docs=o.docs?docsOf(k).filter(d=>docImgs[d.id]):[];
     let h=`<article class="${(p.facts||[]).join('').length+mem.map(m=>m.text).join('').length>2500||docs.length?'long':''}"><div class="hd">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div><h3>${esc(p.n)}</h3>${life?`<div class="life">${life}</div>`:''}</div></div>
-      <div class="brel">Rodiče: ${names(parentsOf(k))} · Partner: ${names(partnersOf(k))} · Děti: ${names(childrenOf(k))}${partnersOf(k).filter(x=>ex(x)&&wedDate(k,x)).map(x=>`<br>Sňatek: ${esc(wedDate(k,x))} (${names([x])})`).join('')}${partnersOf(k).filter(x=>ex(x)&&metDate(k,x)).map(x=>`<br>Seznámení: ${esc(metDate(k,x))} (${names([x])})`).join('')}</div>`;
+      <div class="brel">Rodiče: ${names(parentsOf(k))} · Partner: ${names(partnersOf(k))} · Děti: ${names(childrenOf(k))}${partnersOf(k).filter(x=>ex(x)&&wedDate(k,x)).map(x=>`<br>Sňatek: ${esc(wedDate(k,x))} (${names([x])})`).join('')}${partnersOf(k).filter(x=>ex(x)&&metDate(k,x)).map(x=>`<br>Seznámení: ${esc(metDate(k,x))} (${names([x])})`).join('')}${partnersOf(k).filter(x=>ex(x)&&divDate(k,x)).map(x=>`<br>Rozvedeni${esc(divText(divDate(k,x)))} (${names([x])})`).join('')}</div>`;
     if (p.story) h+=`<h4>Příběh</h4><p style="margin:0">${esc(p.story)}</p>`;
     if (factsOf(p).length) h+=`<h4>${p.c==='o'?'Co víme z matrik':'Co víme'}</h4><ul>${factsOf(p).map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
     if (petsOf(k).length) h+=`<h4>Mazlíčci</h4><ul>${petsOf(k).map(x=>`<li>${PETK[x.k]||'🐾'} ${esc(x.n)}${petLife(x)?' ('+esc(petLife(x))+')':''}</li>`).join('')}</ul>`;
@@ -1812,7 +1843,7 @@ function toast(msg, act, fn){
 window.addEventListener('resize', ()=>{});
 
 /* ---------- přihlášení a start ---------- */
-const FIELD = {n:'Jméno', maiden:'Rozená', b:'Narození', bp:'Místo narození', d:'Úmrtí', occ:'Povolání', alive:'Žije', sex:'Pohlaví', pets:'Mazlíčci', wed:'Datum sňatku', met:'Datum seznámení'};
+const FIELD = {n:'Jméno', maiden:'Rozená', b:'Narození', bp:'Místo narození', d:'Úmrtí', occ:'Povolání', alive:'Žije', sex:'Pohlaví', pets:'Mazlíčci', wed:'Datum sňatku', met:'Datum seznámení', div:'Rozvod'};
 const fmtv = v => v===null||v===undefined||v==='' ? '—' : v===true ? 'ano' : v===false ? 'ne' : Array.isArray(v) ? (v.map(x=>x&&x.n||x).join(', ')||'—') : typeof v==='object' ? (Object.values(v).join(', ')||'—') : String(v);
 const DEVICE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'telefon' : 'počítač';
 let pairTimer=null;

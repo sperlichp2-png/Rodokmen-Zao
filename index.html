@@ -945,9 +945,9 @@ function renderPanel(){
     </div>` : ''}
     ${p.story?`<div class="sec"><h3>Příběh</h3><div class="story">${esc(p.story)}</div></div>`:''}
     ${factsOf(p).length?`<details><summary>${p.c==="o"?"Co víme z matrik":"Co víme"} (${factsOf(p).length})</summary><ul>${factsOf(p).map(f=>`<li>${esc(f)}</li>`).join('')}</ul></details>`:''}
-    ${docsOf(k).length||canWrite()?`<div class="sec" id="docsec"><h3>Dokumenty a matriky</h3>
-      ${docsOf(k).length?`<div class="docs">${docsOf(k).map(d=>`<button type="button" class="doc" data-doc="${d.id}"><img data-docimg="${d.id}" alt=""><span>${esc(d.title||'Dokument')}</span></button>`).join('')}</div>`:'<div class="meta" style="font-size:13px">Zatím žádné. Sem patří skeny z matrik, staré listiny a dokumenty.</div>'}
-      ${canWrite()?`<div style="margin-top:10px"><button type="button" class="btn" id="docadd">📄 Přidat dokument</button></div>`:''}
+    ${docsOf(k).length||canWrite()?`<div class="sec" id="docsec"><h3>Fotky a dokumenty</h3>
+      ${docsOf(k).length?`<div class="docs">${docsOf(k).map(d=>`<button type="button" class="doc" data-doc="${d.id}"><img data-docimg="${d.id}" alt=""><span>${esc(d.title||'Dokument')}</span></button>`).join('')}</div>`:'<div class="meta" style="font-size:13px">Zatím žádné. Sem patří rodinné fotky, skeny z matrik a staré listiny.</div>'}
+      ${canWrite()?`<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn pri" id="photoadd">📷 Přidat fotku</button><button type="button" class="btn" id="docadd">📄 Přidat dokument</button></div>`:''}
     </div>`:''}
     <div class="sec"><h3>Vzpomínky rodiny</h3>
       <div style="display:flex;flex-direction:column;gap:10px">
@@ -976,6 +976,7 @@ document.getElementById('pn').addEventListener('click', e=>{
   if (t.id==='sper'){ toggleSper(S.sel); return; }
   if (t.dataset.doc){ openViewer(+t.dataset.doc); return; }
   if (t.id==='docadd'){ openDocAdd(S.sel); return; }
+  if (t.id==='photoadd'){ openDocAdd(S.sel, null, true); return; }
   if (t.dataset.add){ openAdd(t.dataset.add, S.sel); return; }
   if (t.dataset.cr){ doReact(t.dataset.cr).then(renderPanel); return; }
   if (t.id==='memadd'){ const ta=document.getElementById('memtxt'); const v=applyMentions(ta, ta.value.trim()); if (!v) return; t.disabled=true;
@@ -1205,14 +1206,15 @@ function docPeopleChoices(k, pre){
   const near=[k, ...partnersOf(k), ...parentsOf(k), ...childrenOf(k), ...siblingsOf(k), ...(pre||[])];
   return [...new Set(near)].filter(x=>P()[x]);
 }
-function openDocAdd(k, doc){
+function openDocAdd(k, doc, photo){
   const pre=doc?doc.p:[k]; const ch=docPeopleChoices(k, pre);
   dlg.innerHTML = `
-    <div><h4 class="serif">${doc?'Upravit dokument':'Přidat dokument'}</h4><div class="sub">Sken z matriky, stará listina, dopis…</div></div>
-    ${doc?'':`<label class="fld">Obrázek<input type="file" id="dfile" accept="image/*" required></label>`}
-    <label class="fld">Název<input id="dtitle" value="${esc(doc?doc.title:'')}" placeholder="např. Svatba 1899 – zápis z matriky"></label>
-    <label class="fld">Přepis (nepovinné)<textarea id="dtext" style="min-height:90px" placeholder="Co je v dokumentu napsáno…">${esc(doc?doc.text||'':'')}</textarea></label>
-    <div class="fld">Patří k těmto osobám<div style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto;margin-top:6px">
+    <div><h4 class="serif">${doc?'Upravit':photo?'Přidat fotku':'Přidat dokument'}</h4><div class="sub">${photo?'Fotka se ukáže u každého, koho na ní označíte.':'Sken z matriky, stará listina, dopis…'}</div></div>
+    ${doc?'':`<label class="fld">${photo?'Fotka':'Obrázek'}<input type="file" id="dfile" accept="image/*" required></label>`}
+    <label class="fld">${photo?'Popisek (nepovinný)':'Název'}<input id="dtitle" value="${esc(doc?doc.title:'')}" placeholder="${photo?'např. Babička a děda na zahradě, 1975':'např. Svatba 1899 – zápis z matriky'}"></label>
+    ${photo?'<label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="dwed"> Svatební fotka (ukáže se v kolečku ve stromu; označte oba)</label>':''}
+    <label class="fld" ${photo?'style="display:none"':''}>Přepis (nepovinné)<textarea id="dtext" style="min-height:90px" placeholder="Co je v dokumentu napsáno…">${esc(doc?doc.text||'':'')}</textarea></label>
+    <div class="fld">${photo?'Kdo je na fotce (zaškrtněte)':'Patří k těmto osobám'}<div style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto;margin-top:6px">
       ${ch.map(x=>`<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" data-dp="${x}" ${pre.includes(x)?'checked':''}>${esc(P()[x].n)}${yr(P()[x].b)?` <small>(${yr(P()[x].b)})</small>`:''}</label>`).join('')}
     </div></div>
     <div class="dact"><button type="button" class="btn" id="cancel">Zrušit</button><button class="btn pri" id="dsave">Uložit</button></div>`;
@@ -1220,7 +1222,10 @@ function openDocAdd(k, doc){
   dlg.onsubmit = async e=>{
     e.preventDefault();
     const people=[...dlg.querySelectorAll('[data-dp]:checked')].map(x=>x.dataset.dp); if (!people.length){ toast('Vyberte aspoň jednu osobu.'); return; }
-    const title=dlg.querySelector('#dtitle').value.trim(); const btn=dlg.querySelector('#dsave'); btn.disabled=true; btn.textContent='Ukládám…';
+    let title=dlg.querySelector('#dtitle').value.trim();
+    if (photo){ const wed=dlg.querySelector('#dwed').checked; if (wed && people.length<2){ toast('U svatební fotky zaškrtněte oba.'); return; }
+      title = wed ? (/^Svatební fot/i.test(title)?title:'Svatební foto'+(title?' – '+title:'')) : (title||'Fotka'); }
+    const btn=dlg.querySelector('#dsave'); btn.disabled=true; btn.textContent='Ukládám…';
     try {
       const text=dlg.querySelector('#dtext').value.trim();
       if (doc){ await rpc('edit_doc',{p_sid:SID,p_id:doc.id,p_title:title,p_people:people,p_text:text}); }
@@ -1231,7 +1236,7 @@ function openDocAdd(k, doc){
         const id=await rpc('add_doc',{p_sid:SID,p_people:people,p_title:title,p_img:data}); idbPut('d'+id, data);
         if (text) await rpc('edit_doc',{p_sid:SID,p_id:id,p_title:title,p_people:people,p_text:text});
       }
-      closeDlg(); await reload(); renderPanel(); toast(doc?'Uloženo.':'Dokument je přidaný.');
+      closeDlg(); await reload(); renderPanel(); toast(doc?'Uloženo.':photo?'Fotka je přidaná.':'Dokument je přidaný.'); if (photo) render();
     } catch(er){ btn.disabled=false; btn.textContent='Uložit'; toast(er.message); }
   };
   bg.style.display='flex';

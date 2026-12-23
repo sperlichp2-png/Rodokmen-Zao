@@ -420,7 +420,9 @@ html[data-view=mobile] body.t-tree #mview{display:block}
 #psize+aside{border-left:none}
 #app.pwide .docs{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
 #app.pwide .doc img{height:300px}
-@media screen and (max-width:820px){#psize{display:none}}
+#pslide{position:sticky;top:0;z-index:8;display:flex;align-items:center;gap:10px;padding:10px 18px;background:#fff;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--mut);white-space:nowrap}
+#pslide input{flex:1;min-width:0;accent-color:var(--g);height:28px;cursor:pointer}
+@media screen and (max-width:820px){#psize,#pslide{display:none}}
 #viewer{position:fixed;inset:0;background:#111;z-index:70;display:none;flex-direction:column}
 #viewer .vbar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#1d1d1d;color:#fff}
 #viewer .vbar b{flex:1;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -498,6 +500,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
   <div id="psize" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Šířka panelu" title="Táhněte doleva – panel se rozšíří. Kliknutím zvětšíte nebo zmenšíte."><span>⟷</span></div>
   <aside id="panel" aria-label="Vybraná osoba">
     <button id="close" aria-label="Zavřít"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12" stroke="#1E2422" stroke-width="2"/></svg></button>
+    <label id="pslide"><span>Šířka panelu</span><input type="range" id="prange" min="320" max="900" step="10" value="390"></label>
     <div id="pn" class="pn"></div>
   </aside>
 </div>
@@ -2578,11 +2581,11 @@ let pendingPair=null, justLogged=false;
 /* šířka pravého panelu – táhlem nebo kliknutím */
 (()=>{
   const h=document.getElementById('psize'), a=document.getElementById('panel'), app=document.getElementById('app'), KEY='nr-panelw', DEF=390;
-  const max=()=>Math.max(DEF,window.innerWidth-260);
+  const max=()=>Math.max(DEF,window.innerWidth-260), r=document.getElementById('prange');
   let want=DEF; try{ want=+localStorage.getItem(KEY)||DEF; }catch(e){}
   const apply=()=>{ const w=Math.round(Math.min(max(),Math.max(320,want)));
     const small=window.matchMedia('(max-width:820px)').matches;
-    a.style.width=small?'':w+'px'; app.classList.toggle('pwide',!small&&w>=560); };
+    a.style.width=small?'':w+'px'; r.max=Math.round(max()); r.value=w; app.classList.toggle('pwide',!small&&w>=560); };
   const save=()=>{ try{ localStorage.setItem(KEY,String(Math.round(want))); }catch(e){} };
   const toggle=()=>{ want = a.offsetWidth>DEF+40 ? DEF : Math.min(max(),Math.round(window.innerWidth*.55)); apply(); save(); };
   let x0=null, w0=0, moved=false;
@@ -2591,6 +2594,8 @@ let pendingPair=null, justLogged=false;
   h.addEventListener('pointerup',()=>{ if(x0===null) return; x0=null; h.classList.remove('drag'); if(moved) save(); else toggle(); });
   h.addEventListener('pointercancel',()=>{ x0=null; h.classList.remove('drag'); });
   h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(); } else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); want=a.offsetWidth+(e.key==='ArrowLeft'?40:-40); apply(); save(); } });
+  r.addEventListener('input',()=>{ want=+r.value; apply(); });
+  r.addEventListener('change',save);
   window.addEventListener('resize',apply);
   apply();
 })();

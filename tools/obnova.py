@@ -26,7 +26,7 @@ for m in z['messages']:
 for d in z['docs']:
     ins('docs', 'id, people, title, img, author_id, at, text', [str(d['id']), arr(d['p']), q(d['title']), q(d['img']), q(d['who']), ts(d['t']), q(d['text'] or '')])
 for s in z['stories']:
-    ins('stories', 'id, title, cover, thumb, body, author_id, at, people', [str(s['id']), q(s['title']), q(s['cover']), q(s['thumb']), q(s['body']), q(s['who']), ts(s['t']), arr(s['p'])])
+    ins('stories', 'id, title, cover, thumb, body, author_id, at, people, vis', [str(s['id']), q(s['title']), q(s['cover']), q(s['thumb']), q(s['body']), q(s['who']), ts(s['t']), arr(s['p']), 'null' if s.get('vis') is None else arr(s['vis'])])
 for person, token in z['tokens'].items():
     ins('access_tokens', 'token, person_id, role', [q(token), q(person), q(z['roles'].get(person, 'member'))])
 for t in ('memories', 'messages', 'docs', 'stories'):

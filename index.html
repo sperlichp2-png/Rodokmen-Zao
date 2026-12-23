@@ -186,6 +186,8 @@ body.t-chat #app, body.t-admin #app, body.t-diary #app, body:not(.t-tree) .searc
 .diaed:empty:before{content:attr(data-ph);color:var(--mut)}
 .diabar{position:sticky;top:0;z-index:2;display:flex;gap:6px;flex-wrap:wrap;background:var(--bg);padding:6px 0}
 .diabar button{border:1px solid #DDD8CC;background:#fff;border-radius:10px;min-width:40px;height:38px;padding:0 12px;font-size:14px;cursor:pointer;color:var(--ink)}
+.diavis{border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:8px}.diavis small{color:var(--mut)}
+.diavisppl{display:none;flex-direction:column;gap:6px;max-height:220px;overflow:auto;padding-left:22px}.diavis:has([value=some]:checked) .diavisppl{display:flex}
 .diaauth{padding:12px;margin:0;flex:none}.diaauth img,.diaauth .noimg{width:52px!important;height:52px!important;border-radius:50%!important;object-fit:cover}
 .diamini{display:flex;gap:10px;align-items:center;width:100%;text-align:left;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;margin-bottom:8px;cursor:pointer}
 .diamini img,.diamini .noimg{width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;font-size:24px}
@@ -1816,8 +1818,12 @@ async function backupAll(progress){
   for (let i=0;i<ids.length;i+=10){ progress(`Fotky ${i}/${ids.length}…`); Object.assign(out.photos, await need('get_photos',{p_ids:ids.slice(i,i+10)})); }
   for (let i=0;i<out.docs.length;i++){ progress(`Dokumenty ${i+1}/${out.docs.length}…`); out.docs[i].img=await need('get_doc_img',{p_id:out.docs[i].id}); }
   for (const m of out.messages) if (m.img===true){ progress('Obrázky ze vzkazů…'); m.img=await need('get_msg_img',{p_id:m.id}); } else m.img=null;
+  let all_st; try { all_st=await need('backup_stories'); } catch(e){ all_st=null; }
+  if (all_st) out.stories=all_st;
+  else {
   const st=await need('list_stories');
   for (let i=0;i<st.length;i++){ progress(`Deník ${i+1}/${st.length}…`); const x=await need('get_story',{p_id:st[i].id}); out.stories.push({...x, thumb:st[i].thumb, p:st[i].p||x.p||[]}); }
+  }
   // jen už existující přihlašovací kódy, aby po obnově fungovaly vytištěné QR
   out.tokens=await need('tokens_ensure',{p_ids:Object.keys(out.roles)});
   dl(`zaloha-rodina-${out.at.slice(0,10)}.json`, JSON.stringify(out), 'application/json');
@@ -2320,7 +2326,7 @@ async function diaList(){
   const name = w => diaWho(w)||'Neznámý autor';
   if (DIA.author!==null){
     el.innerHTML=`<div class="dia"><button type="button" class="btn" data-dia="authors">‹ Všichni autoři</button><div class="diahead"><h2 class="serif">${esc(name(DIA.author))}</h2>${add}</div>
-      ${mine.map(s=>`<button type="button" class="diacard" data-dia="open" data-id="${s.id}">${okImg(s.thumb)?`<img src="${s.thumb}" alt="">`:''}<span class="in"><b class="serif">${esc(s.title)}</b><small>${diaDate(s.t)}</small><span>${esc((s.x||'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim())}</span></span></button>`).join('')}</div>`;
+      ${mine.map(s=>`<button type="button" class="diacard" data-dia="open" data-id="${s.id}">${okImg(s.thumb)?`<img src="${s.thumb}" alt="">`:''}<span class="in"><b class="serif">${esc(s.title)}</b><small>${diaDate(s.t)}${diaLock(s)?' · '+diaLock(s):''}</small><span>${esc((s.x||'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim())}</span></span></button>`).join('')}</div>`;
     return;
   }
   const by=new Map(); for (const s of DIA.list){ const w=s.who||''; if (!by.has(w)) by.set(w,[]); by.get(w).push(s); }
@@ -2337,6 +2343,7 @@ async function diaOpen(id){
   diaEl().innerHTML=`<article class="dia"><button type="button" class="btn" data-dia="back">‹ ${diaWho(s.who)?'Příběhy: '+esc(diaWho(s.who)):'Zpět'}</button>
     ${okImg(s.cover)?`<img class="cover" src="${s.cover}" alt="">`:''}<h2 class="serif">${esc(s.title)}</h2>
     <small>${diaWho(s.who)?'✍️ Napsal(a): <b>'+esc(diaWho(s.who))+'</b> · ':''}${diaDate(s.t)}</small>
+    ${diaLock(s)?`<small>${diaLock(s)}${s.vis.filter(ex).length?': '+s.vis.filter(ex).map(k=>esc(P()[k].n)).join(', '):''}</small>`:''}
     <div class="diatext">${cleanHtml(s.body)}</div>
     ${(s.p||[]).filter(ex).length?`<small>Týká se: ${(s.p||[]).filter(ex).map(k=>esc(P()[k].n)).join(', ')}</small>`:''}
     ${mine?'<div class="diaacts"><button type="button" class="btn" data-dia="edit">Upravit</button><button type="button" class="btn" data-dia="del">Smazat</button></div>':''}</article>`;
@@ -2368,12 +2375,24 @@ function diaPeople(s, pre){
   const ks=Object.keys(P()).filter(k=>ex(k)&&(living(k)||sel.has(k))).sort((a,b)=>(sel.has(b)-sel.has(a))||P()[a].n.localeCompare(P()[b].n,'cs'));
   return `<details class="diappl" ${sel.size?'open':''}><summary>Koho se příběh týká (ukáže se v jejich kartě)</summary><div>${ks.map(k=>`<label><input type="checkbox" data-sp="${k}" ${sel.has(k)?'checked':''}>${esc(P()[k].n)}</label>`).join('')}</div></details>`;
 }
+/* kdo příběh uvidí: null = všichni, [] = jen autor, jinak vybraní */
+const diaLock = s => Array.isArray(s.vis) ? (s.vis.length?'🔒 pro vybrané':'🔒 soukromé') : '';
+function diaVis(s){
+  if (s && s.who!==D.me) return '';  // viditelnost mění jen autor
+  const v=s&&Array.isArray(s.vis)?s.vis:null, m=!v?'all':v.length?'some':'me', sel=new Set(v||[]);
+  const ks=Object.keys(P()).filter(k=>k!==D.me&&ex(k)&&(living(k)||sel.has(k))).sort((a,b)=>(sel.has(b)-sel.has(a))||P()[a].n.localeCompare(P()[b].n,'cs'));
+  const r=(val,t)=>`<label><input type="radio" name="svis" value="${val}" ${m===val?'checked':''}> ${t}</label>`;
+  return `<fieldset class="diavis"><legend>Kdo příběh uvidí</legend>${r('all','Celá rodina')}${r('me','🔒 Jen já (soukromé)')}${r('some','👥 Jen někdo')}
+    <div class="diavisppl">${ks.map(k=>`<label><input type="checkbox" data-sv="${k}" ${sel.has(k)?'checked':''}> ${esc(P()[k].n)}</label>`).join('')}</div>
+    <small>Ostatním se v aplikaci vůbec nezobrazí. Správce databáze ho technicky může vidět v databázi a v záloze.</small></fieldset>`;
+}
 function diaEdit(s, pre){
   DIA.mode='edit'; DIA.story=s; DIA.cover=null; DIA.thumb=null; DIA.range=null; DIA.dirty=false;
   diaEl().innerHTML=`<div class="dia"><button type="button" class="btn" data-dia="cancel">‹ Zrušit</button>
     <label class="fld">Název příběhu<input id="stitle" maxlength="200" value="${esc(s?s.title:'')}" placeholder="např. Vánoce 2026"></label>
     <label class="fld">Úvodní fotka<input type="file" id="scover" accept="image/*"></label>
     <img class="cover" id="scoverimg" alt="" ${s&&okImg(s.cover)?`src="${s.cover}"`:'hidden'}>
+    ${diaVis(s)}
     ${diaPeople(s, pre)}
     <div class="diabar"><button type="button" data-cmd="bold" title="Tučně"><b>B</b></button><button type="button" data-cmd="italic" title="Kurzíva"><i>I</i></button><button type="button" data-cmd="h3" title="Nadpis">Nadpis</button><button type="button" data-cmd="p" title="Běžný text">Text</button><button type="button" data-cmd="insertUnorderedList" title="Seznam">• Seznam</button><button type="button" data-cmd="img">📷 Fotka</button></div>
     <div class="diatext diaed" id="sbody" contenteditable="true" data-ph="Začněte psát…">${s?cleanHtml(s.body):''}</div>
@@ -2395,9 +2414,16 @@ async function diaSave(btn){
   const body=cleanHtml(document.getElementById('sbody').innerHTML);
   if (body.length>8000000){ toast('Příběh je moc velký. Ubrat pár fotek, nebo ho rozdělte na dva.'); return; }
   const people=[...diaEl().querySelectorAll('[data-sp]:checked')].map(x=>x.dataset.sp);
+  const mode=diaEl().querySelector('[name=svis]:checked')?.value;  // nic = cizí příběh, viditelnost se nemění
+  let vis = mode==='me' ? [] : mode==='some' ? [...diaEl().querySelectorAll('[data-sv]:checked')].map(x=>x.dataset.sv) : null;
+  if (mode==='some' && !vis.length){ toast('Vyberte, kdo má příběh vidět.'); return; }
   btn.disabled=true; btn.textContent='Ukládám…';
-  try { const id=await rpc('save_story',{p_sid:SID,p_id:DIA.story?DIA.story.id:null,p_title:title,p_cover:DIA.cover,p_thumb:DIA.thumb,p_body:body});
-    let warn=''; try { await rpc('set_story_people',{p_sid:SID,p_id:id,p_people:people}); } catch(e){ if (people.length) warn=' Zaškrtnuté osoby se neuložily – správce musí spustit druhý kód pro deník.'; }
+  const base={p_sid:SID,p_id:DIA.story?DIA.story.id:null,p_title:title,p_cover:DIA.cover,p_thumb:DIA.thumb,p_body:body};
+  try { let id, warn='';
+    try { id=await rpc('save_story2',{...base,p_people:people,p_vis:vis}); }
+    catch(e){ if (!/save_story2|schema cache/i.test(e.message)) throw e;
+      if (vis) throw new Error('Soukromé příběhy ještě nejsou zapnuté v databázi (správce musí spustit kód). Nic se neuložilo.');
+      id=await rpc('save_story',base); try { await rpc('set_story_people',{p_sid:SID,p_id:id,p_people:people}); } catch(er){ if (people.length) warn=' Zaškrtnuté osoby se neuložily.'; } }
     DIA.dirty=false; DIA.list=null; toast('Příběh je uložený.'+warn); await diaOpen(id); }
   catch(e){ btn.disabled=false; btn.textContent='Uložit příběh'; toast(diaErr(e)); }
 }

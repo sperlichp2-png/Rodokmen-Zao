@@ -1526,8 +1526,10 @@ function buildTreeSheets(o){
   return {html:rowsHtml, L};
 }
 function plainText(t){ return (t||'').replace(/@\[([^\]]+)\]\(([\w-]+)\)/g,'$1'); }
+// rod Šperlichů do knihy nepatří, ani když je ve stromu zrovna rozbalený
+function noSper(fn){ const s=S.sper; S.sper=false; try { return fn(); } finally { S.sper=s; } }
 function bookPeople(o){
-  const all=Object.keys(P()).filter(k=>ex(k) && !P()[k].pending);
+  const all=Object.keys(P()).filter(k=>!isSper(k) && P()[k].line!==SPER && !P()[k].pending);
   return all.filter(k=>{ const p=P()[k];
     if (o.who==='dead' && living(k)) return false;
     if (o.who==='story'){ const has=p.story||(p.facts||[]).length||(p.pets||[]).length||D.memories.some(m=>m.p===k)||docsOf(k).length; if (!has) return false; }
@@ -1572,6 +1574,11 @@ function lineHtml(L, photos, rootPair){
   return h+'</div>';
 }
 async function buildBook(o){
+  const docImgs={};
+  if (o.docs){ const ids=[...new Set(noSper(()=>bookPeople(o)).flatMap(k=>docsOf(k).map(d=>d.id)))]; for (const id of ids) docImgs[id]=await docImg(id,null); }
+  return noSper(()=>bookHtml(o,docImgs));
+}
+function bookHtml(o,docImgs){
   const ks=bookPeople(o), byr=k=>{ const y=+yr(P()[k].b); return y||9999; };
   const groups={};
   for (const k of ks){ const p=P()[k]; const g=(p.gen??0)>0 && p.line ? 'Rod '+(p.line==='Šperlich'?'Šperlichů':p.line) : (isSper(k)?'Rod Šperlichů':'Dnešní rodina'); (groups[g]=groups[g]||[]).push(k); }
@@ -1579,8 +1586,6 @@ async function buildBook(o){
   const chs=Object.keys(groups).map(g=>({g, ks:groups[g].sort((a,b)=>byr(a)-byr(b)||P()[a].n.localeCompare(P()[b].n,'cs'))}))
     .sort((a,b)=>(a.g==='Dnešní rodina')-(b.g==='Dnešní rodina') || (a.g==='Další předci')-(b.g==='Další předci') || byr(a.ks[0])-byr(b.ks[0]));
   const names=l=>l.filter(ex).map(x=>esc(P()[x].n)).join(', ')||'—';
-  const docImgs={};
-  if (o.docs){ const ids=[...new Set(ks.flatMap(k=>docsOf(k).map(d=>d.id)))]; for (const id of ids) docImgs[id]=await docImg(id,null); }
   const shownDocs=new Set();
   const art=k=>{ const p=P()[k], ph=o.photos?phUrl(k):'';
     const life=[p.maiden&&!p.maiden.startsWith('?')?'roz. '+esc(p.maiden):'', p.b?'* '+esc(p.b)+(p.bp?', '+esc(p.bp):''):'', p.d?'† '+esc(p.d):'', p.occ?esc(p.occ):'', p.res&&living(k)?'bydlí: '+esc(p.res):'', k===AUTHOR?'autor rodokmenu v kooperaci s Claude Code':''].filter(Boolean).join(' · ');
@@ -1591,7 +1596,7 @@ async function buildBook(o){
     if (p.story) h+=`<h4>Příběh</h4><p style="margin:0">${esc(p.story)}</p>`;
     if (factsOf(p).length) h+=`<h4>${p.c==='o'?'Co víme z matrik':'Co víme'}</h4><ul>${factsOf(p).map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
     if (petsOf(k).length) h+=`<h4>Mazlíčci</h4><ul>${petsOf(k).map(x=>`<li>${PETK[x.k]||'🐾'} ${esc(x.n)}${petLife(x)?' ('+esc(petLife(x))+')':''}</li>`).join('')}</ul>`;
-    if (mem.length) h+=`<h4>Vzpomínky rodiny</h4>${mem.map(m=>`<div class="mem">${esc(plainText(m.text))}<small>— ${esc(ex(m.who)?P()[m.who].n:'?')}, ${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div>`).join('')}`;
+    if (mem.length) h+=`<h4>Vzpomínky rodiny</h4>${mem.map(m=>`<div class="mem">${esc(plainText(m.text))}<small>— ${esc(P()[m.who]?P()[m.who].n:'?')}, ${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div>`).join('')}`;
     if (docs.length){ h+=`<h4>Dokumenty</h4>`; for (const d of docs){
       if (shownDocs.has(d.id)){ h+=`<p style="font:9pt Inter,system-ui,sans-serif;color:#5E6863;margin:1mm 0">📄 ${esc(d.title||'Dokument')} – je uveden výše u: ${names((d.p||[]).filter(x=>x!==k && shownDocs.has(d.id)).slice(0,1))}</p>`; continue; }
       shownDocs.add(d.id);
@@ -1651,7 +1656,7 @@ function renderPrintAdmin(){
       <label class="ck"><input type="checkbox" data-po="prepis" ${o.prepis?'checked':''}> přepisy dokumentů</label>
       <label class="ck"><input type="checkbox" data-po="bphotos" ${o.bphotos?'checked':''}> profilové fotky</label>
     </div>
-    <div class="note" style="margin:6px 0 12px">V knize bude <b>${bk.length} osob</b>${S.sper?'':' (rod Šperlichů se přidá, když ho ve stromu rozbalíte)'}. Tiskne se na A4 na výšku.</div>
+    <div class="note" style="margin:6px 0 12px">V knize bude <b>${bk.length} osob</b> (bez rodu Šperlichů). Tiskne se na A4 na výšku.</div>
     <button class="btn pri" id="prbook">Náhled a tisk knihy</button></div>`;
   pane.querySelectorAll('[data-po]').forEach(el=>el.addEventListener('change',()=>{ const k=el.dataset.po; PRO[k]=el.type==='checkbox'?el.checked:el.value; proSave(); renderPrintAdmin(); }));
   const sg=pane.querySelector('#prsug'); if (sg) sg.onclick=()=>{ PRO.cols=+sg.dataset.c; PRO.rows=sg.dataset.r; PRO.orient=sg.dataset.o; proSave(); renderPrintAdmin(); };

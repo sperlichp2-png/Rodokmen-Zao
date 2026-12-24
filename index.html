@@ -1877,6 +1877,8 @@ function goPerson(id){ tab('tree'); select(id, true); }
 function sperQrOk(k){ const me=P()['ps1']; if (!me) return false; const par=[me.f,me.m].filter(Boolean);
   return par.includes(k) || par.some(x=>P()[k].f===x || P()[k].m===x); }
 const adults = () => Object.keys(P()).filter(k=>living(k) && (!isSper(k) || sperQrOk(k))).sort((a,b)=>P()[a].n.localeCompare(P()[b].n,'cs'));
+// v QR kódech rod Šperlichů zatím není vůbec; vrátit = qrPeople nahradit za adults
+const qrPeople = () => adults().filter(k=>!isSper(k));
 function minor(k){ const y=+yr(P()[k].b); return y && (new Date().getFullYear()-y) < 18; }
 function mentionHtml(text){
   return esc(text).replace(/@\[([^\]]+)\]\(([\w-]+)\)/g, (m,n,id)=> ex(id) ? `<button type="button" class="ment" data-go="${id}">@${n}</button>` : '@'+n);
@@ -1995,7 +1997,7 @@ function qrSvg(text){
   return `<svg viewBox="0 0 ${n+2*m} ${n+2*m}" shape-rendering="crispEdges" role="img" aria-label="QR kód"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#1E2422"/></svg>`;
 }
 async function renderQR(){
-  const all = adults(); S.qsel = S.qsel || Object.fromEntries(all.map(k=>[k,true]));
+  const all = qrPeople(); S.qsel = S.qsel || Object.fromEntries(all.map(k=>[k,true]));
   const need = all.filter(k=>S.qsel[k]!==false && !TOK[k]);
   if (need.length){ document.getElementById('sheet').innerHTML='<div class="empty" style="padding:40px">Připravuji kódy…</div>';
     try { Object.assign(TOK, await rpc('tokens_ensure',{p_sid:SID,p_ids:need})); } catch(e){ toast(e.message); return; } }
@@ -2020,8 +2022,8 @@ async function renderQR(){
     pages.map(pg=>`<div class="a4 ${O.cut?'':'nocut'}" style="padding:${m}mm;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);--qr:${qr.toFixed(1)}mm;--nm:${nm.toFixed(1)}pt">${pg.map(k=>`<div class="qc ${vert?'vert':''}"><div class="code">${ok?qrSvg(APP_URL+'?k='+token(k)):'QR'}</div><div class="txt"><div class="fam">${fam}NAŠE RODINA</div><div class="nm2">${esc(P()[k].n)}</div>${O.how?`<div class="how">Naskenujte fotoaparátem v telefonu. Otevře se rodokmen a budete v něm přihlášen${isF(k)?'á':''} jako vy – můžete přidat fotky, vzpomínky a psát vzkazy.</div>`:''}<div class="sec2">Kód je osobní, nikomu ho nedávejte.</div></div></div>`).join('')}</div>`).join('');
 }
 document.getElementById('qlist').addEventListener('change', e=>{ const k=e.target.dataset.q; if (k){ S.qsel[k]=e.target.checked; save(); renderQR(); } });
-document.getElementById('qall').onclick=()=>{ adults().forEach(k=>S.qsel[k]=true); save(); renderQR(); };
-document.getElementById('qnone').onclick=()=>{ adults().forEach(k=>S.qsel[k]=false); save(); renderQR(); };
+document.getElementById('qall').onclick=()=>{ qrPeople().forEach(k=>S.qsel[k]=true); save(); renderQR(); };
+document.getElementById('qnone').onclick=()=>{ qrPeople().forEach(k=>S.qsel[k]=false); save(); renderQR(); };
 document.getElementById('qprint').onclick=()=>window.print();
 document.getElementById('qopts').addEventListener('change', e=>{ const O=S.qopt; const t=e.target;
   if (t.id==='qgrid') O.grid=t.value; if (t.id==='qmargin') O.margin=+t.value; if (t.id==='qcut') O.cut=t.checked; if (t.id==='qhow') O.how=t.checked; save(); renderQR(); });

@@ -256,6 +256,9 @@ body.t-chat #app, body.t-admin #app, body.t-diary #app, body:not(.t-tree) .searc
 .qc .txt{display:flex;flex-direction:column;gap:2.2mm;min-width:0}
 .qc .fam{font-size:9pt;color:#2D6A55;font-weight:600;letter-spacing:.04em;display:flex;align-items:center;gap:5px}
 .qc .nm2{font-family:'Source Serif 4',Georgia,serif;font-size:var(--nm);font-weight:600;line-height:1.1}
+.qc .qph{width:var(--fs);height:var(--fs);flex:none;border-radius:50%;object-fit:cover}
+.qc.vert .qph{align-self:center}
+.qc.small{padding:2mm;gap:1.2mm}.qc.small .txt{gap:1mm}.qc.small .how,.qc.small .sec2{display:none}
 .qc .how{font-size:8.6pt;line-height:1.4;color:#4A5450}
 .qc .sec2{font-size:7.6pt;color:#8A4B21}
 /* tisk pro babičku */
@@ -2004,29 +2007,33 @@ async function renderQR(){
   document.getElementById('qlist').innerHTML = all.map(k=>`<label><input type="checkbox" data-q="${k}" ${S.qsel[k]!==false?'checked':''}>${esc(P()[k].n)}<small>${yr(P()[k].b)||'rok ?'}</small></label>`).join('');
   document.getElementById('qminor').textContent = 'Kódů celkem: '+all.length+'. Kdo ho mít nemá, toho stačí odškrtnout.';
   const chosen = all.filter(k=>S.qsel[k]!==false), pages=[];
-  const O = S.qopt = Object.assign({grid:'2x4', margin:8, cut:true, how:true}, S.qopt||{});
+  const O = S.qopt = Object.assign({grid:'2x4', margin:8, cut:true, how:true, photo:true}, S.qopt||{});
   const [cols, rows] = O.grid.split('x').map(Number), per = cols*rows, m = +O.margin;
   const cw = (210-2*m)/cols, chh = (297-2*m)/rows, vert = cols>=3 || cw < 80;
-  const qr = vert ? Math.min(cw*0.62, chh*0.55) : Math.min(cw*0.45, chh*0.78);
+  const small = per>=12;  // malé kartičky: bez návodu, ať se vše vejde
+  const qr = small ? Math.min(cw*0.6, chh*(O.photo?0.46:0.6)) : vert ? Math.min(cw*0.62, chh*0.55) : Math.min(cw*0.45, chh*0.78);
   const nm = Math.max(10, Math.min(20, (vert?cw:cw*0.55)/5.2));
+  if (O.photo) await ensureAllPhotos(chosen);
+  const fs = vert ? Math.min(cw*0.26, chh*0.17) : Math.min(chh*0.25, cw*0.17);  // průměr fotky v mm
   document.getElementById('qopts').innerHTML = `
     <label>Kartiček na stránku <select id="qgrid">${[['2x2','4 – velké'],['2x3','6'],['2x4','8 – doporučeno'],['3x4','12 – malé'],['3x5','15 – nejmenší']].map(([v,l])=>`<option value="${v}" ${O.grid===v?'selected':''}>${l}</option>`).join('')}</select></label>
     <label>Okraj stránky <select id="qmargin">${[[0,'žádný'],[5,'5 mm'],[8,'8 mm'],[12,'12 mm']].map(([v,l])=>`<option value="${v}" ${m===v?'selected':''}>${l}</option>`).join('')}</select></label>
     <label>Čáry pro stříhání <input type="checkbox" id="qcut" ${O.cut?'checked':''}></label>
     <label>Text s návodem <input type="checkbox" id="qhow" ${O.how?'checked':''}></label>
+    <label>Fotka u jména <input type="checkbox" id="qphoto" ${O.photo?'checked':''}></label>
     <div class="meta" style="font-size:12px;margin:0">V okně tisku nastavte: <b>Okraje – Žádné</b> (nebo Minimální), <b>Měřítko – Výchozí / 100 %</b>, papír <b>A4</b>, orientace <b>na výšku</b>.</div>`;
   for (let i=0;i<chosen.length;i+=per) pages.push(chosen.slice(i,i+per));
   const fam = '<svg width="14" height="14" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="6" r="4" fill="none" stroke="#2D6A55" stroke-width="2.4"/><circle cx="6" cy="21" r="4" fill="none" stroke="#2D6A55" stroke-width="2.4"/><circle cx="22" cy="21" r="4" fill="none" stroke="#2D6A55" stroke-width="2.4"/><path d="M14 10v4M14 14H6v3M14 14h8v3" fill="none" stroke="#2D6A55" stroke-width="2.4"/></svg>';
   let ok = typeof qrcode==='function';
   document.getElementById('sheet').innerHTML = !chosen.length ? '<div class="empty" style="padding:40px">Vyberte vlevo, pro koho kódy vytisknout.</div>' :
-    pages.map(pg=>`<div class="a4 ${O.cut?'':'nocut'}" style="padding:${m}mm;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);--qr:${qr.toFixed(1)}mm;--nm:${nm.toFixed(1)}pt">${pg.map(k=>`<div class="qc ${vert?'vert':''}"><div class="code">${ok?qrSvg(APP_URL+'?k='+token(k)):'QR'}</div><div class="txt"><div class="fam">${fam}NAŠE RODINA</div><div class="nm2">${esc(P()[k].n)}</div>${O.how?`<div class="how">Naskenujte fotoaparátem v telefonu. Otevře se rodokmen a budete v něm přihlášen${isF(k)?'á':''} jako vy – můžete přidat fotky, vzpomínky a psát vzkazy.</div>`:''}<div class="sec2">Kód je osobní, nikomu ho nedávejte.</div></div></div>`).join('')}</div>`).join('');
+    pages.map(pg=>`<div class="a4 ${O.cut?'':'nocut'}" style="padding:${m}mm;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);--qr:${qr.toFixed(1)}mm;--nm:${nm.toFixed(1)}pt;--fs:${fs.toFixed(1)}mm">${pg.map(k=>`<div class="qc ${vert?'vert':''} ${small?'small':''}"><div class="code">${ok?qrSvg(APP_URL+'?k='+token(k)):'QR'}</div><div class="txt"><div class="fam">${fam}NAŠE RODINA</div>${O.photo&&phUrl(k)?`<img class="qph" src="${phUrl(k)}" alt="">`:''}<div class="nm2">${esc(P()[k].n)}</div>${O.how?`<div class="how">Naskenujte fotoaparátem v telefonu. Otevře se rodokmen a budete v něm přihlášen${isF(k)?'á':''} jako vy – můžete přidat fotky, vzpomínky a psát vzkazy.</div>`:''}<div class="sec2">Kód je osobní, nikomu ho nedávejte.</div></div></div>`).join('')}</div>`).join('');
 }
 document.getElementById('qlist').addEventListener('change', e=>{ const k=e.target.dataset.q; if (k){ S.qsel[k]=e.target.checked; save(); renderQR(); } });
 document.getElementById('qall').onclick=()=>{ qrPeople().forEach(k=>S.qsel[k]=true); save(); renderQR(); };
 document.getElementById('qnone').onclick=()=>{ qrPeople().forEach(k=>S.qsel[k]=false); save(); renderQR(); };
 document.getElementById('qprint').onclick=()=>window.print();
 document.getElementById('qopts').addEventListener('change', e=>{ const O=S.qopt; const t=e.target;
-  if (t.id==='qgrid') O.grid=t.value; if (t.id==='qmargin') O.margin=+t.value; if (t.id==='qcut') O.cut=t.checked; if (t.id==='qhow') O.how=t.checked; save(); renderQR(); });
+  if (t.id==='qgrid') O.grid=t.value; if (t.id==='qmargin') O.margin=+t.value; if (t.id==='qcut') O.cut=t.checked; if (t.id==='qhow') O.how=t.checked; if (t.id==='qphoto') O.photo=t.checked; save(); renderQR(); });
 
 /* ---------- hledání ---------- */
 const q=document.getElementById('q'), res=document.getElementById('results');

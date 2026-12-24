@@ -1999,6 +1999,35 @@ function qrSvg(text){
   for (let r=0;r<n;r++) for (let c=0;c<n;c++) if (q.isDark(r,c)) d+=`M${c+m} ${r+m}h1v1h-1z`;
   return `<svg viewBox="0 0 ${n+2*m} ${n+2*m}" shape-rendering="crispEdges" role="img" aria-label="QR kód"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#1E2422"/></svg>`;
 }
+// rodina = pár (nebo rodič) se svými dětmi, které ještě nemají partnera ani děti; příbuzné rodiny jdou po sobě
+function qrFamilies(ids){
+  const want=new Set(ids), unit={}, byr=k=>yr(P()[k].b)||'9999', sorted=l=>l.slice().sort((a,b)=>byr(a).localeCompare(byr(b)));
+  const free=k=>!partnersOf(k).some(o=>!divDate(k,o)) && !childrenOf(k).length;
+  for (const k of sorted(Object.keys(P()))){ if (unit[k]||free(k)) continue; unit[k]=k;
+    const o=partnersOf(k).find(x=>!unit[x]&&!divDate(k,x)); if (o) unit[o]=k; }
+  const fams=new Map(), seen=new Set();
+  const put=k=>{ if (!want.has(k)) return; const p=P()[k], u=unit[k] || unit[p.m] || unit[p.f] || (p.m&&P()[p.m]?p.m:p.f&&P()[p.f]?p.f:k);
+    if (!fams.has(u)) fams.set(u,[]); if (unit[k]) fams.get(u).unshift(k); else fams.get(u).push(k); };
+  const visit=k=>{ if (seen.has(k)) return; const pair=[k,...partnersOf(k).filter(o=>unit[o]===unit[k]&&unit[k]&&!seen.has(o))];
+    pair.forEach(x=>{ seen.add(x); if (!fams.has(unit[x]||x) && unit[x]) fams.set(unit[x],[]); put(x); });
+    sorted([...new Set(pair.flatMap(childrenOf))]).forEach(c=>{ if (!unit[c]) { if (!seen.has(c)){ seen.add(c); put(c); } } });
+    sorted([...new Set(pair.flatMap(childrenOf))]).forEach(visit); };
+  sorted(Object.keys(P()).filter(k=>!parentsOf(k).length && !partnersOf(k).some(o=>parentsOf(o).length))).forEach(visit);
+  sorted(Object.keys(P())).forEach(visit);
+  ids.forEach(k=>{ if (!seen.has(k)) put(k); });
+  return [...fams.values()].filter(f=>f.length);
+}
+// rozdělí kartičky na stránky: rodina začíná na novém řádku a nedělí se, pokud se na stránku vejde (null = volné místo)
+function qrPages(fams, cols, per){
+  const pages=[]; let pg=[];
+  const flush=()=>{ if (pg.length) pages.push(pg); pg=[]; };
+  for (const f of fams){
+    if (f.length>1) while (pg.length%cols) pg.push(null);
+    if (pg.length && f.length>per-pg.length) flush();
+    for (const k of f){ if (pg.length===per) flush(); pg.push(k); }
+  }
+  flush(); return pages;
+}
 async function renderQR(){
   const all = qrPeople(); S.qsel = S.qsel || Object.fromEntries(all.map(k=>[k,true]));
   const need = all.filter(k=>S.qsel[k]!==false && !TOK[k]);
@@ -2007,7 +2036,7 @@ async function renderQR(){
   document.getElementById('qlist').innerHTML = all.map(k=>`<label><input type="checkbox" data-q="${k}" ${S.qsel[k]!==false?'checked':''}>${esc(P()[k].n)}<small>${yr(P()[k].b)||'rok ?'}</small></label>`).join('');
   document.getElementById('qminor').textContent = 'Kódů celkem: '+all.length+'. Kdo ho mít nemá, toho stačí odškrtnout.';
   const chosen = all.filter(k=>S.qsel[k]!==false), pages=[];
-  const O = S.qopt = Object.assign({grid:'2x4', margin:8, cut:true, how:true, photo:true}, S.qopt||{});
+  const O = S.qopt = Object.assign({grid:'2x4', margin:8, cut:true, how:true, photo:true, fam:true}, S.qopt||{});
   const [cols, rows] = O.grid.split('x').map(Number), per = cols*rows, m = +O.margin;
   const cw = (210-2*m)/cols, chh = (297-2*m)/rows, vert = cols>=3 || cw < 80;
   const small = per>=12;  // malé kartičky: bez návodu, ať se vše vejde
@@ -2020,20 +2049,22 @@ async function renderQR(){
     <label>Okraj stránky <select id="qmargin">${[[0,'žádný'],[5,'5 mm'],[8,'8 mm'],[12,'12 mm']].map(([v,l])=>`<option value="${v}" ${m===v?'selected':''}>${l}</option>`).join('')}</select></label>
     <label>Čáry pro stříhání <input type="checkbox" id="qcut" ${O.cut?'checked':''}></label>
     <label>Text s návodem <input type="checkbox" id="qhow" ${O.how?'checked':''}></label>
+    <label>Rodiny pohromadě <input type="checkbox" id="qfam" ${O.fam?'checked':''}></label>
     <label>Fotka u jména <input type="checkbox" id="qphoto" ${O.photo?'checked':''}></label>
     <div class="meta" style="font-size:12px;margin:0">V okně tisku nastavte: <b>Okraje – Žádné</b> (nebo Minimální), <b>Měřítko – Výchozí / 100 %</b>, papír <b>A4</b>, orientace <b>na výšku</b>.</div>`;
-  for (let i=0;i<chosen.length;i+=per) pages.push(chosen.slice(i,i+per));
+  if (O.fam) pages.push(...qrPages(qrFamilies(chosen), cols, per));
+  else for (let i=0;i<chosen.length;i+=per) pages.push(chosen.slice(i,i+per));
   const fam = '<svg width="14" height="14" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="6" r="4" fill="none" stroke="#2D6A55" stroke-width="2.4"/><circle cx="6" cy="21" r="4" fill="none" stroke="#2D6A55" stroke-width="2.4"/><circle cx="22" cy="21" r="4" fill="none" stroke="#2D6A55" stroke-width="2.4"/><path d="M14 10v4M14 14H6v3M14 14h8v3" fill="none" stroke="#2D6A55" stroke-width="2.4"/></svg>';
   let ok = typeof qrcode==='function';
   document.getElementById('sheet').innerHTML = !chosen.length ? '<div class="empty" style="padding:40px">Vyberte vlevo, pro koho kódy vytisknout.</div>' :
-    pages.map(pg=>`<div class="a4 ${O.cut?'':'nocut'}" style="padding:${m}mm;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);--qr:${qr.toFixed(1)}mm;--nm:${nm.toFixed(1)}pt;--fs:${fs.toFixed(1)}mm">${pg.map(k=>`<div class="qc ${vert?'vert':''} ${small?'small':''}"><div class="code">${ok?qrSvg(APP_URL+'?k='+token(k)):'QR'}</div><div class="txt"><div class="fam">${fam}NAŠE RODINA</div>${O.photo&&phUrl(k)?`<img class="qph" src="${phUrl(k)}" alt="">`:''}<div class="nm2">${esc(P()[k].n)}</div>${O.how?`<div class="how">Naskenujte fotoaparátem v telefonu. Otevře se rodokmen a budete v něm přihlášen${isF(k)?'á':''} jako vy – můžete přidat fotky, vzpomínky a psát vzkazy.</div>`:''}<div class="sec2">Kód je osobní, nikomu ho nedávejte.</div></div></div>`).join('')}</div>`).join('');
+    pages.map(pg=>`<div class="a4 ${O.cut?'':'nocut'}" style="padding:${m}mm;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);--qr:${qr.toFixed(1)}mm;--nm:${nm.toFixed(1)}pt;--fs:${fs.toFixed(1)}mm">${pg.map(k=>!k?'<div class="qc gap"></div>':`<div class="qc ${vert?'vert':''} ${small?'small':''}"><div class="code">${ok?qrSvg(APP_URL+'?k='+token(k)):'QR'}</div><div class="txt"><div class="fam">${fam}NAŠE RODINA</div>${O.photo&&phUrl(k)?`<img class="qph" src="${phUrl(k)}" alt="">`:''}<div class="nm2">${esc(P()[k].n)}</div>${O.how?`<div class="how">Naskenujte fotoaparátem v telefonu. Otevře se rodokmen a budete v něm přihlášen${isF(k)?'á':''} jako vy – můžete přidat fotky, vzpomínky a psát vzkazy.</div>`:''}<div class="sec2">Kód je osobní, nikomu ho nedávejte.</div></div></div>`).join('')}</div>`).join('');
 }
 document.getElementById('qlist').addEventListener('change', e=>{ const k=e.target.dataset.q; if (k){ S.qsel[k]=e.target.checked; save(); renderQR(); } });
 document.getElementById('qall').onclick=()=>{ qrPeople().forEach(k=>S.qsel[k]=true); save(); renderQR(); };
 document.getElementById('qnone').onclick=()=>{ qrPeople().forEach(k=>S.qsel[k]=false); save(); renderQR(); };
 document.getElementById('qprint').onclick=()=>window.print();
 document.getElementById('qopts').addEventListener('change', e=>{ const O=S.qopt; const t=e.target;
-  if (t.id==='qgrid') O.grid=t.value; if (t.id==='qmargin') O.margin=+t.value; if (t.id==='qcut') O.cut=t.checked; if (t.id==='qhow') O.how=t.checked; if (t.id==='qphoto') O.photo=t.checked; save(); renderQR(); });
+  if (t.id==='qgrid') O.grid=t.value; if (t.id==='qmargin') O.margin=+t.value; if (t.id==='qcut') O.cut=t.checked; if (t.id==='qhow') O.how=t.checked; if (t.id==='qphoto') O.photo=t.checked; if (t.id==='qfam') O.fam=t.checked; save(); renderQR(); });
 
 /* ---------- hledání ---------- */
 const q=document.getElementById('q'), res=document.getElementById('results');

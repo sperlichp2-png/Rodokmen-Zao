@@ -1695,7 +1695,7 @@ async function brighten(src){
   const mid=pct(.5); if (mid>=140) return src;                    // dost světlé
   const lo=pct(.01), hi=Math.max(pct(.99), lo+40);
   const m=Math.min(.95,Math.max(.02,(mid-lo)/(hi-lo))), g=Math.min(1,Math.max(.4,Math.log(.68)/Math.log(m)));
-  const lut=new Uint8ClampedArray(256); for (let v=0;v<256;v++) lut[v]=255*Math.pow(Math.min(1,Math.max(0,(v-lo)/(hi-lo))),g);
+  const lut=new Uint8ClampedArray(256); for (let v=0;v<256;v++) lut[v]=236*Math.pow(Math.min(1,Math.max(0,(v-lo)/(hi-lo))),g);
   for (let i=0;i<a.length;i+=4){ a[i]=lut[a[i]]; a[i+1]=lut[a[i+1]]; a[i+2]=lut[a[i+2]]; }
   x.putImageData(d,0,0); return c.toDataURL('image/jpeg',.9);
 }

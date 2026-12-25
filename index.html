@@ -1511,12 +1511,42 @@ function treeSheetsPlan(o){
   // když strom nevyplní všechny listy na šířku, zbytečné prázdné listy vynech
   const need=Math.max(1, Math.ceil((TW*k-ov)/(A-ov)-1e-9)), wanted=cols; if (need<cols) cols=need;
   const coverW2=cols*A-(cols-1)*ov, coverH=rows*B-(rows-1)*ov;
-  return {land,pw,ph,m,ov,A,B,cols,rows,k,wanted,ox:(coverW2-TW*k)/2,oy:Math.max(0,(coverH-TH*k)/2),cardMm:CW*k};
+  // švy posuneme do mezer mezi kartami; strom se kvůli tomu smí až o 16 % zmenšit
+  let best=null;
+  for (let f=1; f>=0.839; f-=0.02){
+    const kk=k*f, ox=cols>1?0:(coverW2-TW*kk)/2, oy=rows>1?0:Math.max(0,(coverH-TH*kk)/2);
+    const totW=cols>1?TW*kk:coverW2, totH=rows>1?TH*kk:coverH;
+    // kolečka (∞, svatební fotky) se nedělí stejně jako karty; manžele se snažíme nechat na jednom listu
+    const rings=[...(LAY.ring?[[LAY.ring.x-6,LAY.ring.y-15,56]]:[]), ...LAY.weds.map(c=>[c.x-17,c.y-17,34])];
+    const pairs=LAY.nodes.map((n,i)=>n.partner&&i?[LAY.nodes[i-1],n]:null).filter(q=>q&&q[0].x===q[1].x);
+    const X=o.nocut?null:seams(totW, A, ov, cols, [...LAY.nodes.map(n=>[ox+n.x*kk, ox+(n.x+CW)*kk]), ...rings.map(([x,y,d])=>[ox+x*kk, ox+(x+d)*kk])], []);
+    const Y=o.nocut?null:seams(totH, B, ov, rows, [...LAY.nodes.map(n=>[oy+n.y*kk, oy+(n.y+CH)*kk]), ...rings.map(([x,y,d])=>[oy+y*kk, oy+(y+d)*kk])], pairs.map(([u,v])=>[oy+u.y*kk, oy+(v.y+CH)*kk]));
+    const crossed=o.nocut?0:X.crossed+Y.crossed, score=crossed*1000+(1-f)*100;
+    if (!best||score<best.score) best={score,k:kk,ox,oy,totW,totH,crossed,xs:X&&X.at,ys:Y&&Y.at};
+    if (!crossed) break;
+  }
+  return {land,pw,ph,m,ov,A,B,cols,rows,wanted,...best,cardMm:CW*best.k};
+}
+// začátky listů v mm: n listů délky page s přesahem ov pokryje total a šev prochází co nejméně kartami
+function seams(total, page, ov, n, cards, soft){
+  const N=Math.floor(total), step=page-ov;
+  const cost=new Array(N+1).fill(0), hits=new Array(N+1).fill(0);
+  for (let x=0;x<=N;x++){ let near=4;
+    for (const [a,b] of cards){ if (a<x+0.8 && b>x-0.8) hits[x]++; else near=Math.min(near, Math.abs(x-a), Math.abs(x-b)); }
+    cost[x]=hits[x]*1000+(4-near)+(soft.some(([a,b])=>a<x&&b>x)?100:0); }
+  let prev=new Array(N+1).fill(Infinity); prev[0]=0; const from=[];
+  for (let i=1;i<n;i++){ const cur=new Array(N+1).fill(Infinity), fr=new Array(N+1).fill(-1);
+    for (let x=1;x<=N;x++) for (let y=Math.max(0,Math.ceil(x-step));y<=x-Math.floor(step*0.45);y++) if (prev[y]+cost[x]<cur[x]){ cur[x]=prev[y]+cost[x]; fr[x]=y; }
+    prev=cur; from.push(fr); }
+  let end=-1; for (let x=0;x<=N;x++) if (total-x<=page+1e-6 && total-x>=page*0.2 && prev[x]<Infinity && (end<0||prev[x]<prev[end])) end=x;
+  if (end<0) return {at:Array.from({length:n},(_,i)=>i*step), crossed:0};
+  const at=[end]; for (let i=from.length-1;i>=0;i--) at.unshift(from[i][at[0]]);
+  return {at, crossed:at.slice(1).reduce((t,x)=>t+hits[x],0)};
 }
 function treeSuggest(minMm){
   let best=null;
   for (const orient of ['port','land']) for (let rows=1;rows<=4;rows++) for (let cols=1;cols<=12;cols++){
-    const L=treeSheetsPlan({cols,rows:String(rows),orient}); if (L.cardMm<minMm) continue;
+    const L=treeSheetsPlan({cols,rows:String(rows),orient,nocut:true}); if (L.cardMm<minMm) continue;
     const n=L.cols*L.rows, sc=n*10+L.rows; if (!best||sc<best.sc) best={sc,n,cols:L.cols,rows:L.rows,orient,cardMm:L.cardMm};
     break; }
   return best;
@@ -1538,15 +1568,16 @@ function buildTreeSheets(o){
   for (let r=0;r<L.rows;r++){ let row='';
     for (let c=0;c<L.cols;c++){
       const n=r*L.cols+c+1, tot=L.cols*L.rows;
-      const left=L.ox-c*(L.A-L.ov), top=L.oy-r*(L.B-L.ov);
+      const x0=L.xs[c], y0=L.ys[r], vw=c<L.cols-1?L.xs[c+1]+.8-x0:Math.min(L.A,L.totW-x0), vh=r<L.rows-1?L.ys[r+1]+.8-y0:Math.min(L.B,L.totH-y0);
+      const left=L.ox-x0, top=L.oy-y0, sx=c<L.cols-1?L.xs[c+1]-x0:0, sy=r<L.rows-1?L.ys[r+1]-y0:0;
       let marks='';
       if (c>0) marks+=`<div class="cut" style="left:${L.m}mm;top:0;height:${L.ph}mm;border-left-width:.3mm"></div><div class="lab" style="left:${L.m+1}mm;top:${L.ph-5.5}mm">✂ odstřihnout okraj a přiložit na list ${n-1}</div>`;
-      if (c<L.cols-1) marks+=`<div class="cut" style="left:${L.m+L.A-L.ov}mm;top:0;height:${L.m}mm;border-left-width:.3mm"></div><div class="cut" style="left:${L.m+L.A-L.ov}mm;top:${L.ph-L.m}mm;height:${L.m}mm;border-left-width:.3mm"></div><div class="lab" style="left:${L.m+L.A-L.ov-38}mm;top:1.5mm">sem přijde list ${n+1} →</div>`;
+      if (c<L.cols-1) marks+=`<div class="cut" style="left:${L.m+sx}mm;top:0;height:${L.m}mm;border-left-width:.3mm"></div><div class="cut" style="left:${L.m+sx}mm;top:${L.ph-L.m}mm;height:${L.m}mm;border-left-width:.3mm"></div><div class="lab" style="left:${L.m+sx-38}mm;top:1.5mm">sem přijde list ${n+1} →</div>`;
       if (r>0) marks+=`<div class="cut" style="top:${L.m}mm;left:0;width:${L.pw}mm;border-top-width:.3mm"></div>`;
-      if (r<L.rows-1) marks+=`<div class="cut" style="top:${L.m+L.B-L.ov}mm;left:0;width:${L.m}mm;border-top-width:.3mm"></div><div class="cut" style="top:${L.m+L.B-L.ov}mm;left:${L.pw-L.m}mm;width:${L.m}mm;border-top-width:.3mm"></div>`;
+      if (r<L.rows-1) marks+=`<div class="cut" style="top:${L.m+sy}mm;left:0;width:${L.m}mm;border-top-width:.3mm"></div><div class="cut" style="top:${L.m+sy}mm;left:${L.pw-L.m}mm;width:${L.m}mm;border-top-width:.3mm"></div>`;
       row+=`<div class="tp ${L.land?'':'port'}">
         ${n===1&&o.title?`<div class="ttl">${esc(o.title)}</div>`:''}
-        <div class="vp" style="left:${L.m}mm;top:${L.m}mm;width:${L.A}mm;height:${L.B}mm"><div class="in" style="left:${left}mm;top:${top}mm;width:${LAY.W}px;height:${LAY.H}px;transform:scale(${s})">${inner}</div></div>
+        <div class="vp" style="left:${L.m}mm;top:${L.m}mm;width:${vw}mm;height:${vh}mm"><div class="in" style="left:${left}mm;top:${top}mm;width:${LAY.W}px;height:${LAY.H}px;transform:scale(${s})">${inner}</div></div>
         ${marks}<div class="lab" style="right:${L.m}mm;bottom:1.5mm">List ${n} z ${tot}${L.rows>1?` · řada ${r+1}, sloupec ${c+1}`:''}</div></div>`;
     }
     rowsHtml+=`<div class="prrow">${row}</div>`;
@@ -1735,6 +1766,7 @@ function renderPrintAdmin(){
     ${(()=>{ const g=noSperTree(()=>treeSuggest(45)); return g&&!(g.cols===L.cols&&String(g.rows)===String(o.rows)&&g.orient===o.orient)?`<div class="note" style="margin:6px 0;background:#E2EEE8;color:#1F4D3D">💡 Pro dobře čitelný strom (karta asi ${(g.cardMm/10).toFixed(1)} cm) doporučuji <b>${g.cols} × ${g.rows} ${g.rows===1?'řada':'řady'} listů ${g.orient==='port'?'na výšku':'na šířku'}</b> – celkem ${g.n} listů. <button type="button" class="btn" id="prsug" style="margin-left:6px;height:32px" data-c="${g.cols}" data-r="${g.rows}" data-o="${g.orient}">Použít</button></div>`:''; })()}
     ${L.wanted>L.cols?`<div class="note" style="margin:6px 0">Strom je spíš vysoký než široký, takže na šířku stačí ${L.cols} ${L.cols<5?'listy':'listů'}. Chcete-li ho větší, přidejte řady listů nad sebou.</div>`:''}
     <div class="note" style="margin:6px 0 12px">Vyjde <b>${L.cols*L.rows} listů</b> (${L.cols} vedle sebe × ${L.rows} ${L.rows===1?'řada':'řady'}) · výsledná velikost asi <b>${Math.round((L.cols*L.A-(L.cols-1)*L.ov)/10+1.4)} × ${Math.round((L.rows*L.B-(L.rows-1)*L.ov)/10+1.4)} cm</b> · karta jednoho člověka bude široká asi <b>${(L.cardMm/10).toFixed(1)} cm</b>${L.cardMm<30?' – <b style="color:#9B2C2C">to je málo, písmo bude drobné; přidejte listy</b>':L.cardMm<40?' (písmo menší, ale čitelné)':' (dobře čitelné)'}.</div>
+    <div class="note" style="margin:6px 0 12px">${L.cols*L.rows<2?'':L.crossed?`✂️ Přes švy vychází ${L.crossed} ${L.crossed===1?'karta':L.crossed<5?'karty':'karet'}. Zkuste jiný počet listů nebo jejich natočení.`:'✂️ Listy se lepí v mezerách – žádná karta není přeříznutá.'}</div>
     <button class="btn pri" id="prtree">Náhled a tisk rodokmenu</button></div>
     <div class="adcard"><h3 class="serif" style="margin-top:0">📖 Kniha příběhů</h3>
     <div class="meta">Všechno, co ve stromu na kartách vidět není: příběhy, co víme z matrik, vzpomínky rodiny, dokumenty se skeny a jejich přepisy. Rozdělené podle rodů, od nejstarších.</div>

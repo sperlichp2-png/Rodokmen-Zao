@@ -275,7 +275,10 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
 .tp.port{width:210mm;height:297mm}
 .tp .vp{position:absolute;overflow:hidden;overflow:clip;contain:strict}
 .tp .in{position:absolute;transform-origin:0 0}
-.tp .in .card{cursor:default;box-shadow:none}
+.tp .in .card,#xi .card{cursor:default;box-shadow:none;padding:0 5px;gap:6px}
+.tp .in .card .av{width:36px;height:36px;font-size:13px}
+.tp .in .card .nm b{font-size:15px;line-height:1.08;letter-spacing:-.01em}
+.tp .in .card .nm span{font-size:12px;line-height:1.2;color:#3F4744}
 .tp .cut{position:absolute;border:0 dashed #9AA19D}
 .tp .lab{position:absolute;font:500 8pt Inter,system-ui,sans-serif;color:#7A817D;white-space:nowrap}
 .tp .ttl{position:absolute;left:7mm;top:1.5mm;font:600 10pt 'Fraunces',Georgia,serif;color:#1E2422}
@@ -595,7 +598,7 @@ const DEFAULT_ROOT = ['z1','b1'];
 const CFG = window.NR_CONFIG || {};
 const UIKEY = 'nase-rodina-ui', SIDKEY = 'nase-rodina-sid', PARENTKEY = 'nase-rodina-sid-rodic';
 const APP_URL = CFG.appUrl || (location.origin + location.pathname);
-const CW=184, CH=52, SLOT=62, COL=256;
+const CW=184, CH=52, SLOT=62; let COL=256;  // COL se pro tisk zužuje
 const DOT = {o:'#2D6A55', r:'#3F5A8F', n:'#C9A227', a:'#B4602D'};
 
 let S = {root: DEFAULT_ROOT.slice(), sel: null, tab: 'tree', qsel: null};
@@ -1543,12 +1546,16 @@ function seams(total, page, ov, n, cards, soft){
   const at=[end]; for (let i=from.length-1;i>=0;i--) at.unshift(from[i][at[0]]);
   return {at, crossed:at.slice(1).reduce((t,x)=>t+hits[x],0)};
 }
-function treeSuggest(minMm){
+// rozložení s největšími kartami na nejvýš max listů
+function treeBest(max){
+  const all=[];
+  for (const orient of ['port','land']) for (let rows=1;rows<=6;rows++) for (let cols=1;cols<=12;cols++){
+    if (cols*rows>max) continue; const o={cols,rows:String(rows),orient}, L=treeSheetsPlan({...o,nocut:true});
+    all.push({o,mm:L.cardMm,n:L.cols*L.rows}); }
+  all.sort((a,b)=>b.mm-a.mm||a.n-b.n);
   let best=null;
-  for (const orient of ['port','land']) for (let rows=1;rows<=4;rows++) for (let cols=1;cols<=12;cols++){
-    const L=treeSheetsPlan({cols,rows:String(rows),orient,nocut:true}); if (L.cardMm<minMm) continue;
-    const n=L.cols*L.rows, sc=n*10+L.rows; if (!best||sc<best.sc) best={sc,n,cols:L.cols,rows:L.rows,orient,cardMm:L.cardMm};
-    break; }
+  for (const c of all.slice(0,8)){ const L=treeSheetsPlan(c.o), sc=L.cardMm-(L.crossed*8)-L.cols*L.rows*.05;
+    if (!best||sc>best.sc) best={sc,cols:L.cols,rows:String(L.rows),orient:c.o.orient}; }
   return best;
 }
 function treePrintInner(photos){
@@ -1588,7 +1595,8 @@ function plainText(t){ return (t||'').replace(/@\[([^\]]+)\]\(([\w-]+)\)/g,'$1')
 // rod Šperlichů do knihy nepatří, ani když je ve stromu zrovna rozbalený
 function noSper(fn){ const s=S.sper, root=S.root; S.sper=false; if (root.some(isSper)) S.root=DEFAULT_ROOT.slice(); try { return fn(); } finally { S.sper=s; S.root=root; } }
 // totéž pro tisky a exporty stromu: strom se na chvíli rozloží bez Šperlichů
-function noSperTree(fn){ return noSper(()=>{ const lay=LAY; try { layout(); return fn(); } finally { LAY=lay; } }); }
+// (pro tisk mají sloupce menší mezery, takže karty vyjdou větší)
+function noSperTree(fn){ return noSper(()=>{ const lay=LAY, col=COL; try { COL=226; layout(); return fn(); } finally { LAY=lay; COL=col; } }); }
 function bookPeople(o){
   const all=Object.keys(P()).filter(k=>!isSper(k) && P()[k].line!==SPER && !P()[k].pending);
   return all.filter(k=>{ const p=P()[k];
@@ -1758,12 +1766,14 @@ function renderPrintAdmin(){
     <div class="meta">Vytiskne se strom tak, jak je teď nastavený v záložce <b>Strom</b> – od: <b>${esc(rootNames)}</b>. Jiný výřez nastavíte tlačítkem „Strom od této osoby“ u kohokoli. Listy mají 12 mm přesah na slepení.</div>
     <div class="prset">
       <label>Počet listů A4 vedle sebe<select data-po="cols">${[1,2,3,4,5,6,7,8,10,12].map(n=>`<option ${+o.cols===n?'selected':''}>${n}</option>`).join('')}</select></label>
-      <label>Řady listů nad sebou<select data-po="rows">${[['auto','podle potřeby (karty co největší)'],['1','jen 1 řada'],['2','2 řady'],['3','3 řady']].map(([v,l])=>`<option value="${v}" ${String(o.rows)===v?'selected':''}>${l}</option>`).join('')}</select></label>
+      <label>Řady listů nad sebou<select data-po="rows">${[['auto','podle potřeby (karty co největší)'],['1','jen 1 řada'],['2','2 řady'],['3','3 řady'],['4','4 řady'],['5','5 řad'],['6','6 řad']].map(([v,l])=>`<option value="${v}" ${String(o.rows)===v?'selected':''}>${l}</option>`).join('')}</select></label>
       <label>Natočení listů<select data-po="orient"><option value="land" ${o.orient!=='port'?'selected':''}>na šířku</option><option value="port" ${o.orient==='port'?'selected':''}>na výšku</option></select></label>
       <label>Nadpis na prvním listu<input type="text" data-po="title" value="${esc(o.title)}"></label>
       <label class="ck"><input type="checkbox" data-po="photos" ${o.photos?'checked':''}> fotky na kartách</label>
     </div>
-    ${(()=>{ const g=noSperTree(()=>treeSuggest(45)); return g&&!(g.cols===L.cols&&String(g.rows)===String(o.rows)&&g.orient===o.orient)?`<div class="note" style="margin:6px 0;background:#E2EEE8;color:#1F4D3D">💡 Pro dobře čitelný strom (karta asi ${(g.cardMm/10).toFixed(1)} cm) doporučuji <b>${g.cols} × ${g.rows} ${g.rows===1?'řada':'řady'} listů ${g.orient==='port'?'na výšku':'na šířku'}</b> – celkem ${g.n} listů. <button type="button" class="btn" id="prsug" style="margin-left:6px;height:32px" data-c="${g.cols}" data-r="${g.rows}" data-o="${g.orient}">Použít</button></div>`:''; })()}
+    <div class="note" style="margin:6px 0;background:#E2EEE8;color:#1F4D3D;display:flex;gap:8px;align-items:center;flex-wrap:wrap">Nejvíc listů papíru:
+      <select data-po="maxn" style="height:34px;border-radius:8px">${[4,6,8,10,12,16,20,24].map(n=>`<option ${+(o.maxn||12)===n?'selected':''}>${n}</option>`).join('')}</select>
+      <button type="button" class="btn pri" id="prmax">🔍 Co největší karty</button></div>
     ${L.wanted>L.cols?`<div class="note" style="margin:6px 0">Strom je spíš vysoký než široký, takže na šířku stačí ${L.cols} ${L.cols<5?'listy':'listů'}. Chcete-li ho větší, přidejte řady listů nad sebou.</div>`:''}
     <div class="note" style="margin:6px 0 12px">Vyjde <b>${L.cols*L.rows} listů</b> (${L.cols} vedle sebe × ${L.rows} ${L.rows===1?'řada':'řady'}) · výsledná velikost asi <b>${Math.round((L.cols*L.A-(L.cols-1)*L.ov)/10+1.4)} × ${Math.round((L.rows*L.B-(L.rows-1)*L.ov)/10+1.4)} cm</b> · karta jednoho člověka bude široká asi <b>${(L.cardMm/10).toFixed(1)} cm</b>${L.cardMm<30?' – <b style="color:#9B2C2C">to je málo, písmo bude drobné; přidejte listy</b>':L.cardMm<40?' (písmo menší, ale čitelné)':' (dobře čitelné)'}.</div>
     <div class="note" style="margin:6px 0 12px">${L.cols*L.rows<2?'':L.crossed?`✂️ Přes švy vychází ${L.crossed} ${L.crossed===1?'karta':L.crossed<5?'karty':'karet'}. Zkuste jiný počet listů nebo jejich natočení.`:'✂️ Listy se lepí v mezerách – žádná karta není přeříznutá.'}</div>
@@ -1783,7 +1793,7 @@ function renderPrintAdmin(){
     <div class="note" style="margin:6px 0 12px">V knize bude <b>${bk.length} osob</b> (bez rodu Šperlichů). Tiskne se na A4 na výšku.</div>
     <button class="btn pri" id="prbook">Náhled a tisk knihy</button></div>`;
   pane.querySelectorAll('[data-po]').forEach(el=>el.addEventListener('change',()=>{ const k=el.dataset.po; PRO[k]=el.type==='checkbox'?el.checked:el.value; proSave(); renderPrintAdmin(); }));
-  const sg=pane.querySelector('#prsug'); if (sg) sg.onclick=()=>{ PRO.cols=+sg.dataset.c; PRO.rows=sg.dataset.r; PRO.orient=sg.dataset.o; proSave(); renderPrintAdmin(); };
+  pane.querySelector('#prmax').onclick=()=>{ const g=noSperTree(()=>treeBest(+(PRO.maxn||12))); if (!g) return; PRO.cols=g.cols; PRO.rows=g.rows; PRO.orient=g.orient; proSave(); renderPrintAdmin(); toast('Nastaveno na největší karty.'); };
   pane.querySelector('#prtree').onclick=async e=>{ const b=e.target; b.disabled=true; b.textContent='Připravuji…';
     try { if (PRO.photos) await ensureAllPhotos(noSperTree(()=>LAY.nodes.map(n=>n.id)));
       const r=noSperTree(()=>buildTreeSheets(PRO)); const pv=document.getElementById('printv'); pv.innerHTML=`<div class="prz">${r.html}</div>`;

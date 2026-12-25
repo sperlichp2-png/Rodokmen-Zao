@@ -338,6 +338,7 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
 .book .mem small{display:block;font-style:normal;font-size:.8em;color:#6B726E;margin-top:1mm}
 .book figure{margin:4mm 0;text-align:center}
 .book figure img{max-width:100%;max-height:135mm;display:block;margin:1.5mm auto 3mm;border:1.5mm solid #fff;outline:.35mm solid #6E5A1E;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid}
+.book figure.foto img{max-width:115mm;max-height:80mm}  /* fotky menší, skeny matrik zůstávají čitelné */
 .book figcaption{font-size:.85em;font-style:italic;color:#4A5450;margin-top:1.5mm}
 .book .prepis{text-align:left;white-space:pre-wrap;font-size:.86em;line-height:1.5;border-left:.4mm solid #777;padding:0 0 0 4mm;margin-top:3mm}
 .book .seen{font-size:.85em;color:#5E6863;margin:1mm 0}
@@ -1768,7 +1769,7 @@ function lineHtml(L, photos, rootPair){
 async function buildBook(o){
   const docImgs={};
   if (o.docs){ const ids=[...new Set(noSper(()=>bookPeople(o)).flatMap(k=>docsOf(k).map(d=>d.id)))]; for (const id of ids){ const src=await docImg(id,null), t=((D.docs||[]).find(d=>d.id===id)||{}).title||'';
-    docImgs[id]=src && !/fot/i.test(t) ? await brighten(src) : src; } }
+    docImgs[id]=src && !isFoto((D.docs||[]).find(d=>d.id===id)||{title:t}) ? await brighten(src) : src; } }
   const wd=noSper(()=>{ const r=DEFAULT_ROOT.filter(ex); return r.length>1?wedPhoto(r[0],r[1]):null; });
   const cover=wd ? await docImg(wd.id,null) : null;
   return noSper(()=>bookHtml(o,docImgs,cover));
@@ -1805,6 +1806,13 @@ function rodOrder(ks){
   for (const k of l) if (left.has(k)){ left.delete(k); out.push(k); partnersOf(k).forEach(x=>{ if (left.has(x)){ left.delete(x); out.push(x); } }); }
   return out;
 }
+// fotka, nebo sken dokumentu? Podle toho popisek a velikost v knize.
+const isFoto=d=>/fot/i.test(d.title||'')||(!docText(d)&&!/křest|křtu|svatb|sňat|oddac|oddav|úmrt|zemř|pohř|narozen[íi]([^a-z]|$)|matri|zápis|dopis|listin|sčít|dokument|rodn[ýé] /i.test(d.title||''));
+function fotoCap(d,names){
+  const t=(d.title||'').trim(), who=[(d.p||[]).some(ex)?names(d.p):'', esc(docAlso(d))].filter(Boolean).join(', ');
+  if (!t||/^(fotka|foto|fotografie|obrázek)[ .]*$/i.test(t)) return who||'Fotka';
+  return esc(t)+(who?` · na fotce: ${who}`:'');
+}
 function bookHtml(o,docImgs,cover){
   const ks=bookPeople(o), byr=k=>{ const y=+yr(P()[k].b); return y||9999; };
   const groups={};
@@ -1836,9 +1844,9 @@ function bookHtml(o,docImgs,cover){
     if (petsOf(k).length) h+=`<h4>Mazlíčci</h4><ul>${petsOf(k).map(x=>`<li>${PETK[x.k]||'🐾'} ${esc(x.n)}${petLife(x)?' ('+esc(petLife(x))+')':''}</li>`).join('')}</ul>`;
     if (mem.length) h+=`<h4>Vzpomínky rodiny</h4>${mem.map(m=>`<div class="mem">${esc(plainText(m.text))}<small>— ${esc(P()[m.who]?P()[m.who].n:'?')}, ${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div>`).join('')}`;
     if (docs.length){ h+=`<h4>Dokumenty</h4>`; for (const d of docs){
-      if (shownDocs.has(d.id)){ h+=`<p class="seen">📄 ${esc(d.title||'Dokument')} – otištěno <span class="pgref" data-d="${d.id}">u této osoby: ${esc(P()[shownDocs.get(d.id)].n)}</span></p>`; continue; }
+      if (shownDocs.has(d.id)){ h+=`<p class="seen">${isFoto(d)?'📷 '+fotoCap(d,names):'📄 '+esc(d.title||'Dokument')} – otištěno <span class="pgref" data-d="${d.id}">u této osoby: ${esc(P()[shownDocs.get(d.id)].n)}</span></p>`; continue; }
       shownDocs.set(d.id,k);
-      h+=`<figure><img id="od-${d.id}" src="${docImgs[d.id]}" alt=""><figcaption>${esc(d.title||'Dokument')}${(d.p||[]).length>1?` · ${/fot/i.test(d.title||'')?'na fotce':'týká se'}: ${names(d.p)}`:''}${docAlso(d)?` · dále: ${esc(docAlso(d))}`:''}</figcaption>${o.prepis&&docText(d)?`<div class="prepis">${esc(docText(d))}</div>`:''}${zletNote(d)?`<div class="prepis">💡 ${zletNote(d)}</div>`:''}</figure>`; } }
+      h+=`<figure class="${isFoto(d)?'foto':''}"><img id="od-${d.id}" src="${docImgs[d.id]}" alt=""><figcaption>${isFoto(d)?fotoCap(d,names):esc(d.title||'Dokument')+((d.p||[]).length>1?` · týká se: ${names(d.p)}`:'')+(docAlso(d)?` · dále: ${esc(docAlso(d))}`:'')}</figcaption>${o.prepis&&docText(d)?`<div class="prepis">${esc(docText(d))}</div>`:''}${zletNote(d)?`<div class="prepis">💡 ${zletNote(d)}</div>`:''}</figure>`; } }
     return h+'</article>'; };
   const today=new Date().toLocaleDateString('cs-CZ',{day:'numeric',month:'long',year:'numeric'});
   const orn=`<div class="orn">${ORN}</div>`;

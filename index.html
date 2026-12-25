@@ -330,6 +330,12 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
 .book .lnc .ph{width:14mm;height:14mm;box-shadow:none}
 .book .arr{width:0;height:4mm;border-left:1.5px solid #B9C4BE;margin:.6mm auto}
 .book .kids{max-width:150mm;margin:0 auto;font-size:.85em;color:#4A5450;border:1px dashed #C9C2B4;border-radius:3mm;padding:2mm 4mm}
+.book.paged{padding:0;background:none;width:210mm}
+.book .pg{width:210mm;height:296mm;box-sizing:border-box;padding:14mm 17mm 0;background:#fff;position:relative;overflow:hidden;margin:0 auto 8mm;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.book .pgc{display:flow-root}
+.book .pgn{position:absolute;left:0;right:0;bottom:7mm;text-align:center;font-size:10pt;color:#6B726E}
+.book .pg .cover{height:262mm}
+.book.paged .toc,.book.paged .cover,.book.paged .lines,.book.paged .chead,.book.paged h2.ch{break-before:auto;page-break-before:auto;break-after:auto;page-break-after:auto}
 .prset{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:10px 0}
 .prset label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut2)}
 .prset label.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
@@ -356,6 +362,9 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
   body.pr-on .prrow{display:block;margin:0;width:auto}
   body.pr-on .tp{break-after:page;page-break-after:always}
   body.pr-on .book{width:auto;padding:0 17mm;margin:0}
+  body.pr-on .book.paged{padding:0;width:210mm}
+  body.pr-on .book .pg{margin:0;box-shadow:none;break-after:page;page-break-after:always}
+  body.pr-on .book .pg:last-child{break-after:auto;page-break-after:auto}
 }
 @media print{
   @page{size:A4;margin:0}
@@ -1596,7 +1605,8 @@ function lineHtml(L, photos, rootPair){
 }
 async function buildBook(o){
   const docImgs={};
-  if (o.docs){ const ids=[...new Set(noSper(()=>bookPeople(o)).flatMap(k=>docsOf(k).map(d=>d.id)))]; for (const id of ids) docImgs[id]=await docImg(id,null); }
+  if (o.docs){ const ids=[...new Set(noSper(()=>bookPeople(o)).flatMap(k=>docsOf(k).map(d=>d.id)))]; for (const id of ids){ const src=await docImg(id,null), t=((D.docs||[]).find(d=>d.id===id)||{}).title||'';
+    docImgs[id]=src && !/fot/i.test(t) ? await brighten(src) : src; } }
   const wd=noSper(()=>{ const r=DEFAULT_ROOT.filter(ex); return r.length>1?wedPhoto(r[0],r[1]):null; });
   const cover=wd ? await docImg(wd.id,null) : null;
   return noSper(()=>bookHtml(o,docImgs,cover));
@@ -1639,6 +1649,55 @@ function bookHtml(o,docImgs,cover){
     <div class="toc"><h2>Obsah</h2>${orn}${o.lines?'<p style="text-align:center;margin:0"><b>Přímé linie</b> – zjednodušený rodokmen (hned za obsahem)</p>':''}${chs.map(c=>`<h3>${esc(c.g)}</h3><ul>${c.ks.map(k=>`<li>${esc(P()[k].n)}<i></i>${yr(P()[k].b)?`<span>${yr(P()[k].b)}</span>`:''}</li>`).join('')}</ul>`).join('')}</div>
     ${o.lines?(()=>{ const roots=S.root.filter(ex), LS=directLines(roots); return LS.length?`<div class="lines"><h2 class="ch" style="break-before:auto;page-break-before:auto">Přímé linie – zjednodušený rodokmen</h2><p>Každá linie vede od nejstaršího známého předka rovnou dolů až k ${roots.map(k=>esc(P()[k].n)).join(' a ')}. Zeleně orámovaný je člověk, přes kterého se rod do naší rodiny dostal.</p>${LS.map(L=>lineHtml(L,o.photos,roots.length>1)).join('')}</div>`:''; })():''}
     ${chs.map(c=>`<div class="chead"><h2 class="ch">${esc(c.g)}</h2><p>${cnt(c.ks.length)}${span(c.ks)}</p>${orn}</div>${c.ks.map(art).join('')}`).join('')}</div>`;
+}
+// rozdělí knihu na skutečné stránky A4, aby náhled vypadal stejně jako tisk
+function paginate(book){
+  const src=[...book.children]; book.innerHTML=''; book.classList.add('paged');
+  const probe=document.createElement('div'); probe.style.height='265mm'; book.appendChild(probe); const MAX=probe.offsetHeight; probe.remove();
+  let body;
+  const addPage=()=>{ const pg=document.createElement('div'); pg.className='pg'; body=document.createElement('div'); body.className='pgc'; pg.appendChild(body); book.appendChild(pg); };
+  const host=chain=>{ let h=body; for (const t of chain){ let c=h.lastElementChild; if (!(c&&c.__src===t)){ c=t.cloneNode(false); c.__src=t; h.appendChild(c); } h=c; } return h; };
+  const fits=()=>body.offsetHeight<=MAX;
+  const drop=n=>{ let p=n.parentElement; n.remove(); while (p&&p!==body&&!p.childElementCount){ const up=p.parentElement; p.remove(); p=up; } };
+  const lastAtom=()=>{ let e=body.lastElementChild; while (e&&e.__src&&e.lastElementChild) e=e.lastElementChild; return e; };
+  // nová stránka; nadpisy, které by zůstaly samy dole, jdou s ní
+  const turn=()=>{ const carry=[]; let e;
+    while ((e=lastAtom()) && e.matches('h2,h3,h4,.hd,.chead,.orn,.brel')){ carry.unshift(e); drop(e); }
+    if (!body.childElementCount){ carry.forEach(x=>host(x.__chain).appendChild(x)); carry.length=0; }
+    addPage(); carry.forEach(x=>host(x.__chain).appendChild(x)); };
+  const put=(n,chain)=>{
+    n.__chain=chain;
+    if (n.matches('.toc,.lines,.chead,.cover') && body.childElementCount) addPage();
+    host(chain).appendChild(n); if (fits()) return;
+    const h=n.offsetHeight; drop(n);
+    if (n.classList.contains('prepis')){ const lines=n.textContent.split('\n'); let part=null;
+      const fresh=()=>{ part=n.cloneNode(false); part.__chain=chain; host(chain).appendChild(part); };
+      fresh(); for (const l of lines){ const prev=part.textContent; part.textContent=prev?prev+'\n'+l:l;
+        if (!fits()){ part.textContent=prev; if (!prev) drop(part); turn(); fresh(); part.textContent=l; } }
+      return; }
+    const atom=n.matches('.hd,.brel,.mem,.lnc,li,p,img,figcaption,.chead,.orn,h1,h2,h3,h4,.cover,.ln,.kids,.arr') || !n.children.length;
+    const keep=n.matches('article:not(.long),figure');
+    if ((atom||keep) && body.childElementCount && h<=MAX){ turn(); host(chain).appendChild(n); if (fits()) return; drop(n); }
+    if (!atom){ const kids=[...n.children], t=n.cloneNode(false); kids.forEach(c=>put(c,[...chain,t])); return; }
+    if (body.childElementCount) turn(); host(chain).appendChild(n);
+  };
+  addPage(); src.forEach(n=>put(n,[]));
+  [...book.querySelectorAll('.pg')].filter(pg=>!pg.firstElementChild.childElementCount).forEach(pg=>pg.remove());
+  [...book.querySelectorAll('.pg')].forEach((pg,i)=>{ if (i) pg.insertAdjacentHTML('beforeend',`<div class="pgn">${i+1}</div>`); });
+}
+// tmavé skeny matrik zesvětlí (fotky nechá být)
+async function brighten(src){
+  const im=new Image(); im.src=src; await im.decode().catch(()=>null); if (!im.naturalWidth) return src;
+  const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const x=c.getContext('2d'); x.drawImage(im,0,0);
+  const d=x.getImageData(0,0,c.width,c.height), a=d.data, hist=new Array(256).fill(0); let n=0;
+  for (let i=0;i<a.length;i+=16){ hist[(a[i]*299+a[i+1]*587+a[i+2]*114)/1000|0]++; n++; }
+  const pct=q=>{ let sum=0; for (let v=0;v<256;v++){ sum+=hist[v]; if (sum>=n*q) return v; } return 255; };
+  const mid=pct(.5); if (mid>=140) return src;                    // dost světlé
+  const lo=pct(.01), hi=Math.max(pct(.99), lo+40);
+  const m=Math.min(.95,Math.max(.02,(mid-lo)/(hi-lo))), g=Math.min(1,Math.max(.4,Math.log(.68)/Math.log(m)));
+  const lut=new Uint8ClampedArray(256); for (let v=0;v<256;v++) lut[v]=255*Math.pow(Math.min(1,Math.max(0,(v-lo)/(hi-lo))),g);
+  for (let i=0;i<a.length;i+=4){ a[i]=lut[a[i]]; a[i+1]=lut[a[i+1]]; a[i+2]=lut[a[i+2]]; }
+  x.putImageData(d,0,0); return c.toDataURL('image/jpeg',.9);
 }
 async function waitImages(el){ await Promise.all([...el.querySelectorAll('img')].map(i=>i.complete?null:new Promise(r=>{ i.onload=i.onerror=r; }))); }
 function prOpen(title, pageCss, zoomFit, pageW){
@@ -1701,7 +1760,7 @@ function renderPrintAdmin(){
   pane.querySelector('#prbook').onclick=async e=>{ const b=e.target; b.disabled=true; b.textContent='Připravuji…';
     try { const ks=bookPeople(PRO); if (PRO.bphotos) await ensureAllPhotos(ks);
       const html=await buildBook({...PRO, photos:PRO.bphotos}); const pv=document.getElementById('printv'); pv.innerHTML=`<div class="prz">${html}</div>`;
-      await waitImages(pv); prOpen('Kniha příběhů', 'size:A4 portrait;margin:14mm 0;@bottom-center{content:counter(page);font:11pt Georgia,serif;color:#6B726E}}@page:first{@bottom-center{content:none}', true, 210);
+      await showBook(pv,'Kniha příběhů',false);
     } catch(er){ toast(er.message); } finally { b.disabled=false; b.textContent='Náhled a tisk knihy'; } };
 }
 
@@ -1734,14 +1793,18 @@ async function exportTree(){
   const pv=document.getElementById('printv'); pv.innerHTML=`<div class="prz">${r.html}</div>`;
   await waitImages(pv); prOpen('Celý rodokmen – uložte jako PDF', `size:A4 ${r.L.land?'landscape':'portrait'};margin:0`, true, r.L.pw);
 }
+async function showBook(pv,title,read){
+  await waitImages(pv); if (document.fonts) await document.fonts.ready;
+  document.body.classList.toggle('pr-read', !!read);
+  if (!read){ document.body.classList.add('pr-prev'); paginate(pv.querySelector('.book')); title+=` (${pv.querySelectorAll('.pg').length} stran)`; }
+  prOpen(title, read?'size:A4 portrait;margin:14mm 0':'size:A4 portrait;margin:0', !read, 210);
+  pv.scrollTop=0;
+}
 async function exportBook(read){
   const o={who:'story',mem:true,docs:true,prepis:true,photos:true,lines:true,btitle:'Naše rodina'};
   await ensureAllPhotos(bookPeople(o));
   const pv=document.getElementById('printv'); pv.innerHTML=`<div class="prz">${await buildBook(o)}</div>`;
-  await waitImages(pv);
-  document.body.classList.toggle('pr-read', !!read);
-  prOpen(read?'Kniha příběhů':'Kniha příběhů – uložte jako PDF', 'size:A4 portrait;margin:14mm 0;@bottom-center{content:counter(page);font:11pt Georgia,serif;color:#6B726E}}@page:first{@bottom-center{content:none}', !read, 210);
-  pv.scrollTop=0;
+  await showBook(pv,read?'Kniha příběhů':'Kniha příběhů – uložte jako PDF',read);
 }
 /* samostatná HTML stránka: strom i kniha v jednom souboru, funguje bez internetu */
 async function exportHtml(){

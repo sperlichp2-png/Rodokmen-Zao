@@ -791,6 +791,16 @@ function ancLines(k,sibs,d,ps,pys,y,hyp,yOf){
     by[o].tys.push(t); });
   return out;
 }
+// děti s různými partnery: každý pár má vlastní čáru (a barvu) ke svým dětem; first = partneři nad kartou
+const PAIR_COL=['#4F9478','#6C8FBF','#B07AA1'];
+const coParent=(k,c)=>P()[c].f===k?P()[c].m:P()[c].f;
+function pairOrder(k,ks,ab,sp){ const o=[...ab.slice().reverse(),...sp], g=c=>o.indexOf(coParent(k,c)); return new Set(ks.map(g)).size<2||ks.some(c=>g(c)<0)?ks:ks.slice().sort((a,b)=>g(a)-g(b)); }
+function descLines(k,ks,ab,sp,x,y,ys,x2){
+  const one=[{kind:'desc', x1:x+CW, y:y+CH/2, x2, ys}], by=new Map();
+  ks.forEach((c,i)=>{ const o=coParent(k,c); if (!by.has(o)) by.set(o,[]); by.get(o).push(ys[i]); });
+  if (by.size<2 || [...by.keys()].some(o=>!ab.includes(o)&&!sp.includes(o))) return one;
+  return [...by].map(([o,v],n)=>{ const up=ab.includes(o), i=(up?ab:sp).indexOf(o)+1; return {kind:'pair', x1:x+CW, x2, n, pys:[y+CH/2+(up?-9:9), y+(up?-1:1)*i*SLOT+CH/2], ys:v}; });
+}
 function layout(){
   _scP=null;
   const R = S.root.filter(ex);
@@ -853,7 +863,7 @@ function layout(){
     const all = partnersOf(k).filter(s=>!placed.has(s)&&!ancSet.has(s)); all.forEach(s=>placed.add(s));
     const isUp = s=>(ABOVE[k]||[]).includes(s), sp=all.filter(s=>!isUp(s)), ab=all.filter(isUp);
     const ks = childrenOf(k).filter(c=>!placed.has(c)&&!ancSet.has(c)); ks.forEach(c=>placed.add(c));
-    DK[k] = {sp, ks, ab}; ks.forEach(build);
+    DK[k] = {sp, ks:pairOrder(k,ks,ab,sp), ab}; ks.forEach(build);
   }
   const SZ = {};
   const stackH = k => (1+DK[k].sp.length+DK[k].ab.length)*SLOT - (SLOT-CH);
@@ -872,7 +882,7 @@ function layout(){
     const n={id:k,x,y}; nodes.push(n); pos[k]=n;
     ab.forEach((s,i)=>{ const m={id:s,x:x+16,y:y-SLOT*(i+1),partner:true}; nodes.push(m); pos[s]=m; lines.push({kind:'dsp', up:true, a:k, b:s, x:x+7, y1:y, y2:y-SLOT*(i+1)+CH/2}); });
     sp.forEach((s,i)=>{ const m={id:s,x:x+16,y:y+SLOT*(i+1),partner:true}; nodes.push(m); pos[s]=m; lines.push({kind:'dsp', a:k, b:s, x:x+7, y1:y+CH, y2:y+SLOT*(i+1)+CH/2}); });
-    if (ks.length) lines.push({kind:'desc', x1:x+CW, y:y+CH/2, x2:X(0)+COL*(lvl+1)+20, ys});
+    if (ks.length) lines.push(...descLines(k,ks,ab,sp,x,y,ys,X(0)+COL*(lvl+1)+20));
     return y;
   }
   function DT(k,lvl){
@@ -881,7 +891,7 @@ function layout(){
     if (cy.length){ const near=cy.reduce((a,b)=>Math.abs(b-y)<Math.abs(a-y)?b:a); if (Math.abs(near-y)<SLOT*.9) y=near; }
     y=qz(y); J.items.push({id:k,x,y}); ab.forEach((q,i)=>{ J.items.push({id:q,x:x+16,y:y-SLOT*(i+1),partner:true}); J.ls.push({kind:'dsp',up:true,a:k,b:q,x:x+7,y1:y,y2:y-SLOT*(i+1)+CH/2}); }); sp.forEach((q,i)=>{ J.items.push({id:q,x:x+16,y:y+SLOT*(i+1),partner:true}); J.ls.push({kind:'dsp',a:k,b:q,x:x+7,y1:y+CH,y2:y+SLOT*(i+1)+CH/2}); });
     J.con[lvl]=[y-up,y+sh];
-    if (cy.length){ const ys=cy.map(v=>v+CH/2); J.ls.push({kind:'desc',x1:x+CW,y:y+CH/2,x2:X(0)+COL*(lvl+1)+20,ys}); J.con['g'+lvl]=[Math.min(y+CH/2,...ys)-CH/2,Math.max(y+CH/2,...ys)+CH/2]; }
+    if (cy.length){ const ys=cy.map(v=>v+CH/2); J.ls.push(...descLines(k,ks,ab,sp,x,y,ys,X(0)+COL*(lvl+1)+20)); J.con['g'+lvl]=[Math.min(y+CH/2,...ys)-CH/2,Math.max(y+CH/2,...ys)+CH/2]; }
     return {y,items:J.items,ls:J.ls,con:J.con};
   }
   const rk = [...new Set(R.flatMap(k=>childrenOf(k)))].filter(c=>!ancSet.has(c)&&!placed.has(c))
@@ -923,6 +933,9 @@ function layout(){
     } else if (l.kind==='desc'){
       const xm = l.x2-18; const lo=Math.min(l.y,...l.ys), hi=Math.max(l.y,...l.ys);
       let d=`M${l.x1} ${sh(l.y)}H${xm}M${xm} ${sh(lo)}V${sh(hi)}`; l.ys.forEach(y=>d+=`M${xm} ${sh(y)}H${l.x2}`); paths.push({d});
+    } else if (l.kind==='pair'){
+      const xm=l.x2-12-l.n*7, all=[...l.pys,...l.ys]; let d=`M${l.x1} ${sh(l.pys[0])}H${xm}M${l.x1+16} ${sh(l.pys[1])}H${xm}M${xm} ${sh(Math.min(...all))}V${sh(Math.max(...all))}`;
+      l.ys.forEach(y=>d+=`M${xm} ${sh(y)}H${l.x2}`); paths.push({d, col:PAIR_COL[l.n%3]});
     } else if (l.kind==='ring'){
       paths.push({d:`M${l.x} ${sh(l.y1)}H${l.x+26}V${sh(l.y2)}H${l.x}`});
       LAY_ring = QUANT ? {x:l.x-12, y:sh(mid)-13} : {x:l.x+4, y:sh((l.y1+l.y2)/2)-13};
@@ -946,7 +959,7 @@ function render(){
   layout();
   svg.setAttribute('width', LAY.W); svg.setAttribute('height', LAY.H);
   world.style.width = LAY.W+'px'; world.style.height = LAY.H+'px';
-  svg.innerHTML = LAY.paths.map(p=>`<path d="${p.d}" fill="none" stroke="${p.dash?'#B9B2A3':'#C4CBC6'}" stroke-width="2" ${p.dash?'stroke-dasharray="5 4"':''}/>`).join('') + lineHighlight();
+  svg.innerHTML = LAY.paths.map(p=>`<path d="${p.d}" fill="none" stroke="${p.col||(p.dash?'#B9B2A3':'#C4CBC6')}" stroke-width="2" ${p.dash?'stroke-dasharray="5 4"':''}/>`).join('') + lineHighlight();
   let h = LAY.labels.map(l=>`<div class="collabel" style="left:${l.x}px;top:22px">${esc(l.t)}</div>`).join('');
   const wd = LAY.ring && wedPhoto(...S.root.filter(ex).slice(0,2));
   if (wd) h += `<button type="button" class="wph onj" data-wdoc="${wd.id}" style="left:${LAY.ring.x+22-28}px;top:${LAY.ring.y+13-28}px" title="Svatební fotka – zvětšit" aria-label="Svatební fotka"></button>`;
@@ -1646,7 +1659,7 @@ function titleSpot(L){
 }
 function treePrintInner(photos, box){
   const inB=(x,y,w,h)=>!box||(x<box.x1&&x+w>box.x0&&y<box.y1&&y+h>box.y0);
-  let h=`<svg width="${LAY.W}" height="${LAY.H}" style="position:absolute;left:0;top:0">${LAY.paths.map(p=>`<path d="${p.d}" fill="none" stroke="${p.dash?'#9F988A':'#9AA5A0'}" stroke-width="2" ${p.dash?'stroke-dasharray="5 4"':''}/>`).join('')}</svg>`;
+  let h=`<svg width="${LAY.W}" height="${LAY.H}" style="position:absolute;left:0;top:0">${LAY.paths.map(p=>`<path d="${p.d}" fill="none" stroke="${p.col||(p.dash?'#9F988A':'#9AA5A0')}" stroke-width="2" ${p.dash?'stroke-dasharray="5 4"':''}/>`).join('')}</svg>`;
   h+=(box?LAY.labels.filter(l=>l.x>=box.x0-1&&l.x<box.x1&&box.lab!=null):LAY.labels).map(l=>`<div class="collabel" style="left:${l.x}px;top:${box?box.lab:22}px">${esc(l.t)}</div>`).join('');
   const wd = LAY.ring && photos && wedPhoto(...S.root.filter(ex).slice(0,2));
   if (wd && WPH[wd.id]) h+=`<div class="wph onj" style="left:${LAY.ring.x+22-28}px;top:${LAY.ring.y+13-28}px;background-image:url(${WPH[wd.id]})"></div>`;

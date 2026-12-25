@@ -702,10 +702,14 @@ async function commit(fn){
 
 /* ---------- vztahy ---------- */
 const yr = s => { const m = /(\d{4})/.exec(s||''); return m ? m[1] : null; };
-// rod Šperlichů je schovaný, dokud ho někdo nerozbalí na profilu Pavla (tlačítko „Ukázat rod Šperlichů“)
+// Pavel (ps1), jeho žena a děti patří do hlavního rodokmenu a jsou vidět vždy.
+// Ostatní Šperlichovi nejsou nikde, dokud někdo na Pavlově profilu nerozklikne „Rodokmen Šperlichů“ – pak je vidět jen ten, bez Zaoralů.
 const SPER = 'Šperlich';
 const isSper = k => /^sp\d+$/.test(k);  // osoby z importu rodu Šperlichů
-const hid = k => !S.sper && isSper(k) && !!P()[k];
+const sperCore = () => { const P_=P(), c=new Set(['ps1']), me=P_['ps1']||{}; (me.sp||[]).forEach(x=>c.add(x)); for (const k in P_) if (P_[k].f==='ps1'||P_[k].m==='ps1') c.add(k); return c; };
+let _sc=null, _scP=null;
+const inSperTree = k => { if (isSper(k)) return true; if (_scP!==D){ _scP=D; _sc=sperCore(); } return _sc.has(k); };
+const hid = k => !!P()[k] && (S.sper ? !inSperTree(k) : isSper(k));
 const ex = k => k && P()[k] && !hid(k);
 const sperLink = k => k && P()[k] && (isSper(k) || [P()[k].f,P()[k].m].some(isSper));
 function parentsOf(k){ const p=P()[k]; return [p.f,p.m].filter(ex); }
@@ -766,6 +770,7 @@ const short = k => P()[k].n.replace(/\s*\(.*?\)/,'');
 /* ---------- rozložení stromu ---------- */
 let LAY = null;
 function layout(){
+  _scP=null;
   const R = S.root.filter(ex);
   const nodes=[], lines=[], placed=new Set(), pos={};
   const ancSet = new Set();
@@ -1017,15 +1022,19 @@ document.getElementById('zout').onclick=()=>{ const r=view.getBoundingClientRect
 document.getElementById('fit').onclick=()=>fit(true);
 
 /* ---------- výběr a střed stromu ---------- */
+function setSper(on, k){
+  S.sper=!!on; _scP=null;
+  if (on){ S.sel=k&&ex(k)?k:'ps1'; S.mfocus=S.sel; S.root=['ps1']; const w=partnersOf('ps1')[0]; if (w) S.root.push(w); }
+  else { if (!ex(S.sel)) S.sel='ps1'; if (!ex(S.mfocus)) S.mfocus='ps1'; S.root=DEFAULT_ROOT.slice(); }
+}
 function toggleSper(k){
-  S.sper = !S.sper;
-  if (S.sper){ S.sel=k; setRootAround(k,false); save(); render(); fit(); toast('Rod Šperlichů je rozbalený.', 'Skrýt', ()=>toggleSper(S.sel)); }
-  else { if (!ex(S.sel)) S.sel='ps1'; if (S.root.some(r=>!ex(r))) S.root=DEFAULT_ROOT.slice(); save(); render(); if (LAY.pos[S.sel]) centerOn(S.sel); }
-  if (isMobileView()) renderMobile();
+  setSper(!S.sper, k); save(); render();
+  if (S.sper) fit(); else if (LAY.pos[S.sel]) centerOn(S.sel); else fit();
+  if (isMobileView()){ renderMobile(); document.getElementById('mview').scrollTop=0; }
 }
 function select(id, center){
   if (S.sel!==id) menuOpen=false;
-  if (hid(id)) S.sper=true;
+  if (hid(id)) setSper(isSper(id), id);
   if (isMobileView()) S.mfocus=id;
   S.sel=id;
   if (!LAY.pos[id] || center==='reroot'){ setRootAround(id, false); }
@@ -1040,11 +1049,11 @@ function setRootAround(id, announce=true){
   if (S.root.length===2 && isF(S.root[0]) && !isF(S.root[1])) S.root.reverse();
   if (announce) toast(`Strom teď začíná u: ${short(id)}`, 'Zpět na celý rod', resetRoot);
 }
-function resetRoot(){ S.root = DEFAULT_ROOT.slice(); save(); render(); const id=S.sel; if (id && LAY.pos[id]) centerOn(id); else fit(); }
+function resetRoot(){ if (S.sper) setSper(false); S.root = DEFAULT_ROOT.slice(); save(); render(); const id=S.sel; if (id && LAY.pos[id]) centerOn(id); else fit(); }
 function renderRootChip(){
   const isDef = S.root.join()===DEFAULT_ROOT.join();
   const names = S.root.filter(ex).map(short).join(' a ');
-  document.getElementById('rootchip').innerHTML = isDef ? `<span class="lbl">Strom od:</span> <b>${esc(names)}</b>` :
+  document.getElementById('rootchip').innerHTML = S.sper ? `<b>Rodokmen Šperlichů</b> <button class="btn pri" id="back">↩ Zpět<span class="lbl"> na hlavní rodokmen</span></button>` : isDef ? `<span class="lbl">Strom od:</span> <b>${esc(names)}</b>` :
     `<span class="lbl">Strom od:</span> <b>${esc(names)}</b> <button class="btn" id="back">↩ Celý rod</button>`;
   const b=document.getElementById('back'); if (b) b.onclick=resetRoot;
 }
@@ -1130,7 +1139,7 @@ function renderPanel(){
     </div>
     ${mentionsOf(k).length?`<div class="sec"><h3>Zmínky ve vzkazech a vzpomínkách</h3><div style="display:flex;flex-direction:column;gap:10px">${mentionsOf(k).map(({m,i})=>`<div class="mem"><div class="who">${avHtml(m.who,28)}${esc(short(m.who))}<small>${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div><p>${mentionHtml(m.text)}</p></div>`).join('')}</div></div>`:''}
     <div class="sec"><h3>Rodina</h3>
-      ${sperLink(k)?`<button class="btn" id="sper" style="margin:2px 0 10px">${S.sper?'🌳 Skrýt rod Šperlichů':'🌳 Ukázat rod Šperlichů ('+Object.keys(P()).filter(isSper).length+' osob)'}</button>`:''}
+      ${sperLink(k)?`<button class="btn" id="sper" style="margin:2px 0 10px">${S.sper?'↩ Zpět na hlavní rodokmen':'🌳 Otevřít rodokmen Šperlichů'}</button>`:''}
       <div class="rel"><span>Rodiče</span>${chips(parentsOf(k))}<span>Partner</span>${chips(partnersOf(k))}<span>Děti</span>${chips(childrenOf(k))}<span>Sourozenci</span>${chips(siblingsOf(k))}</div>
     </div>
     <div class="foot">
@@ -1477,7 +1486,7 @@ function openWed(a,b){
   };
   bg.style.display='flex';
 }
-function openAnni(){
+function openAnni(){ if (S.sper){ setSper(false); render(); if (isMobileView()) renderMobile(); }
   const seen=new Set(), l=[];
   for (const a in P()) for (const b of partnersOf(a)){ const key=[a,b].sort().join('+'); if (seen.has(key)||!ex(a)||!ex(b)) continue; seen.add(key);
     if (divDate(a,b)) continue;
@@ -1674,7 +1683,7 @@ function guideSheet(L,o){
 }
 function plainText(t){ return (t||'').replace(/@\[([^\]]+)\]\(([\w-]+)\)/g,'$1'); }
 // rod Šperlichů do knihy nepatří, ani když je ve stromu zrovna rozbalený
-function noSper(fn){ const s=S.sper, root=S.root; S.sper=false; if (root.some(isSper)) S.root=DEFAULT_ROOT.slice(); try { return fn(); } finally { S.sper=s; S.root=root; } }
+function noSper(fn){ const s=S.sper, root=S.root; S.sper=false; if (s||root.some(isSper)) S.root=DEFAULT_ROOT.slice(); try { return fn(); } finally { S.sper=s; S.root=root; } }
 // totéž pro tisky a exporty stromu: strom se na chvíli rozloží bez Šperlichů
 // (pro tisk mají sloupce menší mezery, takže karty vyjdou větší)
 function noSperTree(fn){ return noSper(()=>{ const lay=LAY, col=COL; try { COL=226; TIGHT=true; layout(); return fn(); } finally { LAY=lay; COL=col; TIGHT=false; } }); }
@@ -1920,7 +1929,7 @@ function renderPrintAdmin(){
       <label class="ck"><input type="checkbox" data-po="prepis" ${o.prepis?'checked':''}> přepisy dokumentů</label>
       <label class="ck"><input type="checkbox" data-po="bphotos" ${o.bphotos?'checked':''}> profilové fotky</label>
     </div>
-    <div class="note" style="margin:6px 0 12px">V knize bude <b>${plur(bk.length,'osoba','osoby','osob')}</b> (bez rodu Šperlichů). Tiskne se na A4 na výšku.</div>
+    <div class="note" style="margin:6px 0 12px">V knize bude <b>${plur(bk.length,'osoba','osoby','osob')}</b> včetně Pavla s dětmi, bez předků Šperlichových. Tiskne se na A4 na výšku.</div>
     <button class="btn pri" id="prbook">Náhled a tisk knihy</button></div>`;
   pane.querySelectorAll('[data-po]').forEach(el=>el.addEventListener('change',()=>{ const k=el.dataset.po; PRO[k]=el.type==='checkbox'?el.checked:el.value; proSave(); renderPrintAdmin(); }));
   pane.querySelector('#prtree').onclick=async e=>{ const b=e.target; b.disabled=true; b.textContent='Připravuji…';
@@ -1940,7 +1949,7 @@ function gedDate(t){ t=String(t||'').trim(); const M=['JAN','FEB','MAR','APR','M
   let m=t.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/); if (m && M[m[2]-1]) return `${+m[1]} ${M[m[2]-1]} ${m[3]}`;
   const y=(t.match(/\d{4}/)||[])[0]; if (!y) return ''; return (/^asi/i.test(t)?'ABT ':/^před/i.test(t)?'BEF ':/^po /i.test(t)?'AFT ':'')+y; }
 function gedcom(){
-  const P_=P(), ids=Object.keys(P_).filter(k=>!isSper(k)&&P_[k].line!==SPER&&!P_[k].pending);
+  const P_=P(), ids=Object.keys(P_).filter(k=>!isSper(k)&&(P_[k].line!==SPER||(P_[k].gen??0)<=0)&&!P_[k].pending);
   const has=new Set(ids), X=Object.fromEntries(ids.map((k,i)=>[k,`@I${i+1}@`])), fams=new Map(), sex={};
   const fam=(a,b)=>{ const key=[a||'',b||''].sort().join('|'); if (!fams.has(key)) fams.set(key,{a,b,ch:[]}); return fams.get(key); };
   for (const k of ids){ const p=P_[k], f=has.has(p.f)?p.f:null, m=has.has(p.m)?p.m:null; if (f) sex[f]='M'; if (m) sex[m]='F'; if (f||m) fam(f,m).ch.push(k); }
@@ -2081,7 +2090,7 @@ function bdayIcs(l){
       `DTEND;VALUE=DATE:${end.getUTCFullYear()}${p2(end.getUTCMonth()+1)}${p2(end.getUTCDate())}`,'RRULE:FREQ=YEARLY',
       `SUMMARY:${t('🎂 '+x.name+' (nar. '+x.y+')')}`,'TRANSP:TRANSPARENT','END:VEVENT']; }), 'END:VCALENDAR',''].join('\r\n');
 }
-function openBdays(){
+function openBdays(){ if (S.sper){ setSper(false); render(); if (isMobileView()) renderMobile(); }
   const {l,bez}=bdayList();
   dlg.innerHTML = `<div><h4 class="serif">🎂 Narozeniny</h4><div class="sub">Žijící členové rodiny, nejbližší nahoře.</div></div>
     <div style="display:flex;flex-direction:column;gap:9px;max-height:45vh;overflow:auto">${l.length?l.map(x=>`<div${x.days<=7?' style="color:#2D6A55"':''}><b>${esc(x.name)}</b><br><small>${x.d}. ${x.mo}. ${x.y} · ${yrs(x.age)} ${bdayWhen(x.days)}</small></div>`).join(''):'<div>Zatím nikdo nemá vyplněné celé datum narození.</div>'}
@@ -2125,6 +2134,7 @@ document.getElementById('homesbtn').onclick=()=>openHomes();
 
 /* ---------- záložky ---------- */
 function tab(t){
+  if (S.sper && t!=='tree'){ setSper(false); render(); }
   S.tab=t; save();
   document.body.className = 't-'+t;
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
@@ -2564,7 +2574,7 @@ function renderMobile(){
   while (true){ const next=[...new Set(gen.flatMap(parentsOf))]; if (!next.length || lvl>12) break; lvl++;
     anc+=`<div class="gen"><div class="lbl">${GL[lvl]||(lvl+'. generace')}</div><div class="cards">${next.map(mcard).join('')}</div></div>`; gen=next; }
   box.innerHTML = `
-    <div class="mbar"><button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button><button class="btn" data-mhomes>📍 Kde bydlíme</button><button class="btn" data-manni>💍 Výročí</button><button class="btn" data-mbday>🎂 Narozeniny</button><button class="btn" data-mbook>📖 Kniha</button><button class="btn" data-mexp>⬇ Export</button>${sperLink(f)?`<button class="btn" data-msper>🌳 ${S.sper?'Skrýt':'Ukázat'} rod Šperlichů</button>`:''}</div>
+    <div class="mbar">${S.sper?`<button class="btn pri" data-msper>↩ Zpět na hlavní rodokmen</button><button class="btn" data-mstd>🖥️ Celý strom</button>`:`<button class="btn" data-mme>📍 Já</button>${f!==DEFAULT_ROOT[0]?`<button class="btn" data-mf="${DEFAULT_ROOT[0]}">Děda a babička</button>`:''}<button class="btn" data-mstd>🖥️ Celý strom</button><button class="btn" data-mhomes>📍 Kde bydlíme</button><button class="btn" data-manni>💍 Výročí</button><button class="btn" data-mbday>🎂 Narozeniny</button><button class="btn" data-mbook>📖 Kniha</button><button class="btn" data-mexp>⬇ Export</button>${sperLink(f)?`<button class="btn" data-msper>🌳 Rodokmen Šperlichů</button>`:''}`}</div>
     ${par.length?`<div class="msec">Rodiče</div><div class="mgrid">${par.map(mcard).join('')}</div><div class="marrow">↓</div>`:''}
     <div class="mfocus" data-mopen="${f}">${`<span class="av" style="${ph?`background-image:url(${ph})`:`background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`}">${ph?'':esc(initials(p.n))}</span>`}
       <div style="min-width:0;flex:1"><h2 class="serif" style="margin:0">${esc(p.n)}</h2><div class="meta">${esc(sub(f))}</div><div class="meta" style="color:#2D6A55;font-weight:600;margin-top:4px">Klepněte pro detail ›</div></div>
@@ -2584,7 +2594,7 @@ document.getElementById('mview').addEventListener('click', e=>{
   if (b.hasAttribute('data-mbook')){ readBook(); return; }
   if (b.hasAttribute('data-mexp')){ openExport(); return; }
   if (b.hasAttribute('data-mbday')){ openBdays(); return; }
-  if (b.hasAttribute('data-msper')){ S.sper=!S.sper; if (!ex(S.mfocus)) S.mfocus='ps1'; if (S.root.some(r=>!ex(r))) S.root=DEFAULT_ROOT.slice(); render(); renderMobile(); return; }
+  if (b.hasAttribute('data-msper')){ toggleSper(S.mfocus); return; }
   if (b.dataset.mf){ S.mfocus=b.dataset.mf; save(); renderMobile(); document.getElementById('mview').scrollTop=0; return; }
   if (b.hasAttribute('data-mme')){ S.mfocus=D.me; save(); renderMobile(); return; }
   if (b.hasAttribute('data-mstd')){ S.view='standard'; save(); applyView(); render(); if (LAY.pos[S.mfocus||D.me]) centerOn(S.mfocus||D.me, false); return; }
@@ -2792,7 +2802,7 @@ async function diaSave(btn){
 })();
 
 /* ---------- kde kdo bydlí ---------- */
-function openHomes(){
+function openHomes(){ if (S.sper){ setSper(false); render(); if (isMobileView()) renderMobile(); }
   const g={}; for (const k in P()) if (ex(k) && living(k) && P()[k].res) (g[P()[k].res.trim()] ||= []).push(k);
   const towns=Object.keys(g).sort((a,b)=>g[b].length-g[a].length || a.localeCompare(b,'cs'));
   dlg.innerHTML=`<div><h4 class="serif">📍 Kde kdo bydlí</h4><div class="sub">Obce, kde dnes žije naše rodina.</div></div>
@@ -2817,6 +2827,7 @@ const BACK = {pushed: (history.state&&history.state.n)||0, focus: []};
 const backFocus = () => S.mfocus && ex(S.mfocus) ? S.mfocus : (ex(D.me) ? D.me : DEFAULT_ROOT[0]);
 function backLayers(){
   const l=[];  // od spodní vrstvy k horní
+  if (S.sper) l.push(()=>toggleSper());
   if (S.tab==='tree' && isMobileView()) BACK.focus.forEach(()=>l.push(()=>{ const f=BACK.focus.pop(); if (ex(f)){ S.mfocus=f; save(); renderMobile(); } }));
   if (S.tab!=='tree') l.push(()=>tab('tree'));
   if (S.tab==='diary' && DIA.author!==null) l.push(()=>{ DIA.author=null; diaList(); });
@@ -2855,6 +2866,7 @@ async function boot(){
     else { const L=document.getElementById('loading'); L.innerHTML='<div style="text-align:center;max-width:420px;padding:20px;line-height:1.5"><div style="font-size:34px">😴</div><b>Rodokmen se právě probouzí nebo není dostupný.</b><br>Zkuste to prosím za minutu znovu. Kdyby to nešlo ani potom, dejte vědět Pavlovi.<br><button class="btn pri" style="margin-top:14px" onclick="location.reload()">Zkusit znovu</button></div>'; }
     return; }
   document.getElementById('loading').style.display='none';
+  if (S.sper) setSper(false);
   if (!S.root.every(ex)) S.root=DEFAULT_ROOT.slice();
   if (S.sel && !ex(S.sel)) S.sel=null;
   document.body.className='t-tree';

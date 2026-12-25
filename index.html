@@ -1767,7 +1767,7 @@ const bookFix={
 function familyOrder(ks){
   const left=new Set(ks), age=l=>l.slice().sort((a,b)=>(+yr(P()[a].b)||9999)-(+yr(P()[b].b)||9999)), secs=[];
   const take=(k,out)=>{ if (left.has(k)){ left.delete(k); out.push(k); } };
-  const down=(k,out)=>{ take(k,out); const ps=partnersOf(k).filter(ex); [...ps.filter(x=>bookPartners(k).includes(x)),...ps.filter(x=>!bookPartners(k).includes(x))].forEach(x=>take(x,out)); age(childrenOf(k).filter(ex)).forEach(c=>{ if (left.has(c)) down(c,out); }); };
+  const down=(k,out)=>{ take(k,out); const ps=partnersOf(k).filter(ex); [...ps.filter(x=>bookPartners(k).includes(x)),...ps.filter(x=>!bookPartners(k).includes(x))].forEach(x=>take(x,out)); const own=c=>partnersOf(c).some(ex)||childrenOf(c).some(ex), ch=age(childrenOf(k).filter(ex)); [...ch.filter(c=>!own(c)),...ch.filter(own)].forEach(c=>{ if (left.has(c)) down(c,out); }); };
   const roots=DEFAULT_ROOT.filter(k=>left.has(k));
   if (roots.length){ const r=[]; roots.forEach(k=>take(k,r)); secs.push({t:r.map(k=>P()[k].n).join(' a '),ks:r});
     age([...new Set(roots.flatMap(childrenOf))].filter(k=>left.has(k))).forEach(c=>{ const l=[]; down(c,l); if (l.length) secs.push({t:P()[c].n+(l.length>1?(isF(c)?' a její rodina':' a jeho rodina'):''),ks:l}); }); }

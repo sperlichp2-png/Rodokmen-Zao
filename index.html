@@ -780,6 +780,17 @@ const short = k => P()[k].n.replace(/\s*\(.*?\)/,'');
 
 /* ---------- rozložení stromu ---------- */
 let LAY = null;
+// nevlastní sourozenec: jeden rodič společný, druhý jiný – má vlastní čáru od svých rodičů
+const otherPar=(k,s)=>{ for (const q of ['f','m']){ const a=P()[k][q], b=P()[s][q]; if (ex(a)&&ex(b)&&a!==b) return b; } return null; };
+const halfLast=k=>(a,b)=>(otherPar(k,a)?1:0)-(otherPar(k,b)?1:0);
+function ancLines(k,sibs,d,ps,pys,y,hyp,yOf){
+  const main={kind:'anc',d,pys:pys.map(v=>v+CH/2),tys:[],hyp}, by={}, out=[main];
+  [k,...sibs].forEach((s,i)=>{ const o=i?otherPar(k,s):null, t=y+i*SLOT+CH/2; if (!o){ main.tys.push(t); return; }
+    if (!by[o]){ const py=[]; ps.forEach((q,j)=>{ if (q===P()[s].f||q===P()[s].m) py.push(pys[j]+CH/2); }); const oy=yOf(o); if (oy!=null) py.push(oy+CH/2);
+      out.push(by[o]={kind:'anc',d,pys:py,tys:[],hyp:P()[s].hf||P()[s].hm,of:main,n:out.length}); }
+    by[o].tys.push(t); });
+  return out;
+}
 function layout(){
   _scP=null;
   const R = S.root.filter(ex);
@@ -793,7 +804,7 @@ function layout(){
     if (placed.has(k)){ const y=cur; cur+=SLOT; anc.push({id:k,d,y,dup:true}); return y; }
     placed.add(k);
     const ps = parentsOf(k);
-    const sibs = siblingsOf(k).filter(s=>!ancSet.has(s) && !placed.has(s) && !(R.length>1 && R.includes(k) && R.includes(s)));
+    const sibs = siblingsOf(k).filter(s=>!ancSet.has(s) && !placed.has(s) && !(R.length>1 && R.includes(k) && R.includes(s))).sort(halfLast(k));
     sibs.forEach(s=>placed.add(s));
     const parts = partnersOf(k).filter(s=>!ancSet.has(s) && !placed.has(s) && !R.includes(s));
     parts.forEach(s=>placed.add(s));
@@ -806,7 +817,7 @@ function layout(){
     if (pys.length){
       const hyp = P()[k].hf || P()[k].hm;
       const tys = [k,...sibs].map((s,i)=>y+i*SLOT+CH/2);
-      lines.push({kind:'anc', d, pys:pys.map(v=>v+CH/2), tys, hyp});
+      lines.push(...ancLines(k,sibs,d,ps,pys,y,hyp,q=>(anc.find(a=>a.id===q&&a.d===d+1&&!a.dup)||{}).y));
     }
     parts.forEach((s,i)=>lines.push({kind:'sp', a:k, b:s, d, y1:y+CH/2, y2:y+(sibs.length+1+i)*SLOT+CH/2}));
     return y;
@@ -821,12 +832,12 @@ function layout(){
     maxD=Math.max(maxD,d);
     if (placed.has(k)) return {y:0, items:[{id:k,d,y:0,dup:true}], ls:[], con:{[d]:[0,CH]}};
     placed.add(k);
-    const sibs=siblingsOf(k).filter(q=>!ancSet.has(q)&&!placed.has(q)&&!(R.length>1&&R.includes(k)&&R.includes(q))); sibs.forEach(q=>placed.add(q));
+    const sibs=siblingsOf(k).filter(q=>!ancSet.has(q)&&!placed.has(q)&&!(R.length>1&&R.includes(k)&&R.includes(q))).sort(halfLast(k)); sibs.forEach(q=>placed.add(q));
     const parts=partnersOf(k).filter(q=>!ancSet.has(q)&&!placed.has(q)&&!R.includes(q)); parts.forEach(q=>placed.add(q));
     const J=joinT(parentsOf(k).map(q=>AT(q,d+1)),SLOT-CH), y=qz(J.ys.length?J.ys.reduce((a,b)=>a+b)/J.ys.length:0), stack=[k,...sibs,...parts];
     stack.forEach((q,i)=>J.items.push({id:q,d,y:y+i*SLOT,partner:i>sibs.length,of:k}));
     J.con[d]=[y,y+(stack.length-1)*SLOT+CH];
-    if (J.ys.length){ const pys=J.ys.map(v=>v+CH/2), tys=[k,...sibs].map((q,i)=>y+i*SLOT+CH/2); J.ls.push({kind:'anc',d,pys,tys,hyp:P()[k].hf||P()[k].hm}); J.con['g'+d]=[Math.min(...pys,...tys)-CH/2,Math.max(...pys,...tys)+CH/2]; }
+    if (J.ys.length){ const pys=J.ys.map(v=>v+CH/2), tys=[k,...sibs].map((q,i)=>y+i*SLOT+CH/2); J.ls.push(...ancLines(k,sibs,d,parentsOf(k),J.ys,y,P()[k].hf||P()[k].hm,q=>(J.items.find(a=>a.id===q&&a.d===d+1&&!a.dup)||{}).y)); J.con['g'+d]=[Math.min(...pys,...tys)-CH/2,Math.max(...pys,...tys)+CH/2]; }
     parts.forEach((q,i)=>J.ls.push({kind:'sp',a:k,b:q,d,y1:y+CH/2,y2:y+(sibs.length+1+i)*SLOT+CH/2}));
     return {y,items:J.items,ls:J.ls,con:J.con};
   }
@@ -900,9 +911,10 @@ function layout(){
   const paths=[];
   for (const l of lines){
     if (l.kind==='anc'){
-      const xr = X(l.d+1)+CW, xm = xr+(COL-CW)/2, xc = X(l.d);
+      const xr = X(l.d+1)+CW, mx = xr+(COL-CW)/2, xm = mx-(l.of?2+l.n*6:0), xc = X(l.d), mr = l.of?[Math.min(...l.of.pys,...l.of.tys),Math.max(...l.of.pys,...l.of.tys)]:null;
+      if (mr) l.tys=l.tys.map(y=>mr.some(v=>Math.abs(v-y)<8)?y+11:y);  // ať se nedotkne čáry vlastních sourozenců
       const all=[...l.pys,...l.tys], lo=Math.min(...l.pys, ...l.tys), hi=Math.max(...l.pys, ...l.tys);
-      let d=''; l.pys.forEach(y=>d+=`M${xr} ${sh(y)}H${xm}`); d+=`M${xm} ${sh(lo)}V${sh(hi)}`; l.tys.forEach(y=>d+=`M${xm} ${sh(y)}H${xc}`);
+      let d=''; l.pys.forEach(y=>d+=`M${xr} ${sh(y)}H${xm}`); d+=`M${xm} ${sh(lo)}V${sh(hi)}`; l.tys.forEach(y=>d+=mr&&y>mr[0]&&y<mr[1]?`M${xm} ${sh(y)}H${mx-4} a4,4 0 0 1 8,0 H${xc}`:`M${xm} ${sh(y)}H${xc}`);
       paths.push({d, dash:l.hyp});
     } else if (l.kind==='sp'){
       const x = X(l.d)+CW; paths.push({d:`M${x} ${sh(l.y1)}H${x+8}V${sh(l.y2)}H${x}`, dash:!!divDate(l.a,l.b)});

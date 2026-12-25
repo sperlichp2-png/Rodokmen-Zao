@@ -1684,7 +1684,7 @@ function noSper(fn){ const s=S.sper, root=S.root; S.sper=false; if (s||root.some
 function noSperTree(fn){ return noSper(()=>{ const lay=LAY, col=COL, sl=SLOT; try { COL=226; TIGHT=true; layout(); return fn(); } finally { LAY=lay; COL=col; SLOT=sl; TIGHT=false; QUANT=false; } }); }
 function bookPeople(o){
   // Pavel a děti patří k Zuzaně, do knihy ano; předci Šperlichovi ne
-  const all=Object.keys(P()).filter(k=>!isSper(k) && (P()[k].line!==SPER||(P()[k].gen??0)<=0) && !P()[k].pending);
+  const all=Object.keys(P()).filter(k=>!BOOK_NOCARD.includes(k) && !isSper(k) && (P()[k].line!==SPER||(P()[k].gen??0)<=0) && !P()[k].pending);
   return all.filter(k=>{ const p=P()[k];
     if (o.who==='dead' && living(k)) return false;
     if (o.who==='story' && (p.gen??0)>0){ const has=p.story||(p.facts||[]).length||(p.pets||[]).length||D.memories.some(m=>m.p===k)||docsOf(k).length; if (!has) return false; }
@@ -1727,7 +1727,7 @@ function lineHtml(L, photos, rootPair){
   const gen=rodGen(rod);
   let h=`<div class="ln"><h3>Rod ${esc(gen)}</h3><div class="lsub">${sub_}</div>`;
   L.chain.forEach((k,i)=>{ const p=P()[k], next=L.chain[i+1];
-    const co = next ? [P()[next].f,P()[next].m].find(x=>x&&x!==k&&ex(x)) : partnersOf(k)[0];
+    const co = next ? [P()[next].f,P()[next].m].find(x=>x&&x!==k&&ex(x)&&!BOOK_NOCARD.includes(x)) : partnersOf(k)[0];
     const d=L.chain.length-1-i, ph=photos?phUrl(k):'';
     const info=[p.b||p.d?(p.b?'* '+p.b:'')+(p.d?(p.b?' · ':'')+'† '+p.d:''):'', p.bp?place(p.bp)||p.bp:'', p.occ||''].filter(Boolean).map(esc).join(' · ');
     if (i) h+=`<div class="arr"></div>`;
@@ -1752,8 +1752,10 @@ const FRAME=no=>{ const c='<path d="M0 26V7C0 3 3 0 7 0H26"/><path d="M2 26V9.5C
   return `<svg class="fr" viewBox="0 0 210 296" fill="none" stroke="currentColor" stroke-width=".3" stroke-linecap="round">${[[1,1,x0,y0],[-1,1,x1,y0],[1,-1,x0,y1],[-1,-1,x1,y1]].map(([a,b,x,y])=>`<g transform="matrix(${a} 0 0 ${b} ${x} ${y})">${c}</g>`).join('')}<path d="M34 8H176M34 10H176M8 34V262M10 34V262M202 34V262M200 34V262${no?'M34 288H93M34 286H93M117 288H176M117 286H176':'M34 288H176M34 286H176'}"/>${no?'<path d="M96.5 287c-1-1.6-2.6-1.6-3.5 0 .9 1.6 2.5 1.6 3.5 0zM113.500 287c1-1.6 2.6-1.6 3.5 0-.9 1.6-2.5 1.6-3.5 0z" fill="currentColor"/>':''}</svg>`; };
 // dvojice, které se v knize neuvádějí jako partneři (zůstávají jen rodiči svých dětí)
 const BOOK_PARENTS_ONLY=[['pa1','zd1']];
+// kdo v knize nemá vlastní kartu (u svých dětí je ale jako rodič uvedený)
+const BOOK_NOCARD=['pa1'];
 const bookPartners=k=>partnersOf(k).filter(x=>ex(x)&&!BOOK_PARENTS_ONLY.some(q=>q.includes(k)&&q.includes(x)));
-const bookFix={pa1:l=>['Otec Zuzany a Veroniky.',...l.filter(f=>!/^Otec|Zden/.test(f))],
+const bookFix={
   zd1:l=>l.map(f=>f.replace(/Z manželství s Jaromírem Palouškem dcery .*$/,'Dcery Veronika (1989), Zuzana (1991) a Lucie (2011).')),
   ko1:l=>l.map(f=>f.replace(/^Druhý manžel Zdeny; otec Lucie/,'Manžel Zdeny, otec Lucie')),
   lu:l=>l.map(f=>f.replace(/^(Nevlastní sestra|Sestra) Zuzany a Veroniky.*$/,'Sestra Zuzany a Veroniky.'))};

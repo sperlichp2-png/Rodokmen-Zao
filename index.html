@@ -279,40 +279,57 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
 .tp .cut{position:absolute;border:0 dashed #9AA19D}
 .tp .lab{position:absolute;font:500 8pt Inter,system-ui,sans-serif;color:#7A817D;white-space:nowrap}
 .tp .ttl{position:absolute;left:7mm;top:1.5mm;font:600 10pt 'Fraunces',Georgia,serif;color:#1E2422}
-.book{width:210mm;background:#fff;margin:0 auto;padding:16mm 17mm;font:10.5pt/1.5 Georgia,'Times New Roman',serif;color:#1E2422;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.book h1{font:600 30pt/1.15 'Fraunces',Georgia,serif;margin:0 0 6mm;text-align:center}
-.book .cover{text-align:center;break-after:page;page-break-after:always;padding-top:65mm}
-.book .cover p{font-size:12pt;color:#4A5450;margin:4px 0}
+.book{width:210mm;background:#fff;margin:0 auto;padding:16mm 17mm;font:11.5pt/1.55 'Source Serif 4',Georgia,'Times New Roman',serif;color:#1E2422;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.book.big{font-size:14pt}
+.book h1,.book h2,.book h3,.book h4{font-family:'Source Serif 4',Georgia,serif;break-after:avoid;page-break-after:avoid}
+.book .orn{display:flex;align-items:center;justify-content:center;gap:4mm;color:#B08D2E;font-size:1.2em;margin:5mm 0}
+.book .orn::before,.book .orn::after{content:'';width:28mm;border-top:1px solid #C9A227}
+.book .cover{text-align:center;break-after:page;page-break-after:always;border:1.5px solid #2D6A55;outline:.5px solid #C9A227;outline-offset:-3mm;height:262mm;box-sizing:border-box;padding:14mm 12mm;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden}
+.book .cover h1{font-size:44pt;line-height:1.15;color:#1F4D3D;margin:0}
+.book .cover p{color:#4A5450;margin:1mm 0}
+.book .cover .sub{font-size:1.25em;font-style:italic}
+.book .cover img{max-width:125mm;max-height:115mm;border:2mm solid #fff;outline:1px solid #C9A227;margin:6mm 0}
 .book .toc{break-after:page;page-break-after:always}
-.book .toc h2,.book h2.ch{font:600 18pt 'Fraunces',Georgia,serif;margin:0 0 4mm;border-bottom:1px solid #C9C2B4;padding-bottom:2mm}
-.book h2.ch{break-before:page;page-break-before:always;margin-top:0}
-.book .toc li{margin:1px 0}
-.book article{break-inside:avoid-page;page-break-inside:avoid;margin:0 0 7mm;padding-bottom:5mm;border-bottom:1px solid #EAE5DB}
+.book .toc h2,.book h2.ch{font-size:1.9em;font-weight:600;color:#1F4D3D;text-align:center;margin:0}
+.book .toc h3{font-size:1.15em;color:#2D6A55;border-bottom:1px solid #C9A227;margin:5mm 0 2mm;padding-bottom:1mm}
+.book .toc ul{list-style:none;margin:0;padding:0;columns:2;column-gap:10mm}
+.book .toc li{display:flex;gap:2mm;align-items:baseline;break-inside:avoid;margin:.4mm 0}
+.book .toc li i{flex:1;border-bottom:1px dotted #B9B2A4}
+.book .toc li span{color:#6B726E;font-size:.9em}
+.book .chead{break-before:page;page-break-before:always;break-after:avoid;page-break-after:avoid;margin:0 0 6mm;text-align:center}
+.book .chead p{margin:0;color:#6B726E;font-style:italic}
+.book article{break-inside:avoid;page-break-inside:avoid;margin:0 0 9mm}
 .book article.long{break-inside:auto;page-break-inside:auto}
-.book .hd{display:flex;gap:4mm;align-items:center;margin-bottom:2mm}
-.book .ph{width:16mm;height:16mm;border-radius:50%;background-size:cover;background-position:center;flex:none;border:1px solid #DDD6C8}
-.book h3{font:600 14pt 'Fraunces',Georgia,serif;margin:0}
-.book .life{font:9.5pt Inter,system-ui,sans-serif;color:#4A5450}
-.book .brel{font:9pt Inter,system-ui,sans-serif;color:#5E6863;margin:1mm 0 2mm}
-.book h4{font:600 9pt Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#2D6A55;margin:3mm 0 1mm}
-.book ul{margin:0;padding-left:5mm}
-.book .mem{margin:1.5mm 0;padding-left:4mm;border-left:2px solid #C9A227;font-style:italic}
-.book .mem small{display:block;font:normal 8.5pt Inter,system-ui,sans-serif;color:#7A817D}
-.book figure{margin:3mm 0;break-inside:avoid;page-break-inside:avoid}
-.book figure img{max-width:100%;max-height:120mm;display:block;border:1px solid #DDD6C8}
-.book figcaption{font:9pt Inter,system-ui,sans-serif;color:#4A5450;margin-top:1mm}
-.book .prepis{white-space:pre-wrap;font:8.5pt/1.45 Georgia,serif;background:#F7F4EE;padding:2.5mm 3mm;margin-top:1.5mm;break-inside:auto}
+.book .hd{display:flex;gap:5mm;align-items:center;border-bottom:1.5px solid #2D6A55;padding-bottom:3mm;margin-bottom:3mm;break-inside:avoid;break-after:avoid;page-break-after:avoid}
+.book .ph{width:30mm;height:30mm;border-radius:50%;background-size:cover;background-position:center;flex:none;border:1px solid #C9A227;box-shadow:0 0 0 1mm #fff,0 0 0 1.3mm #E5D9B5}
+.book h3{font-size:1.5em;font-weight:600;line-height:1.25;margin:0;color:#1E2422}
+.book .life{color:#4A5450;font-size:.95em;margin-top:1mm}
+.book .brel{display:grid;grid-template-columns:auto 1fr;gap:.6mm 4mm;background:#F6F3EC;border-radius:2.5mm;padding:3mm 4mm;font-size:.92em;margin:0 0 3mm;break-inside:avoid;page-break-inside:avoid}
+.book .brel b{color:#2D6A55;font-weight:600}
+.book h4{font-size:1.08em;font-weight:600;color:#2D6A55;margin:4mm 0 1.5mm}
+.book p{orphans:3;widows:3}
+.book ul{margin:0;padding-left:6mm}
+.book li{margin:.8mm 0;orphans:2;widows:2}
+.book li::marker{color:#B08D2E}
+.book .mem{margin:2mm 0;padding:2.5mm 4mm;background:#FBF7E9;border-left:1mm solid #C9A227;font-style:italic;break-inside:avoid;page-break-inside:avoid}
+.book .mem small{display:block;font-style:normal;font-size:.8em;color:#6B726E;margin-top:1mm}
+.book figure{margin:4mm 0;text-align:center}
+.book figure img{max-width:100%;max-height:135mm;display:block;margin:0 auto;border:1px solid #C9C2B4;break-inside:avoid;page-break-inside:avoid}
+.book figcaption{font-size:.85em;font-style:italic;color:#4A5450;margin-top:1.5mm}
+.book .prepis{text-align:left;white-space:pre-wrap;font-size:.86em;line-height:1.5;background:#F7F4EE;border-radius:2mm;padding:3mm 4mm;margin-top:2mm}
+.book .seen{font-size:.85em;color:#5E6863;margin:1mm 0}
 .book .lines{break-before:page;page-break-before:always}
+.book .lines>p{color:#4A5450;font-size:.9em;text-align:center;margin:0 0 6mm}
 .book .ln{break-inside:avoid;page-break-inside:avoid;margin:0 0 8mm}
-.book .ln h3{margin:0}.book .ln .lsub{font:9.5pt Inter,system-ui,sans-serif;color:#5E6863;margin:0 0 3mm}
-.book .lnc{display:flex;gap:3mm;align-items:center;border:1px solid #D9D2C4;border-radius:3mm;padding:2mm 3mm;background:#fff;max-width:120mm;margin-left:var(--ind,0)}
+.book .ln h3{margin:0}.book .ln .lsub{font-size:.85em;color:#5E6863;margin:0 0 3mm}
+.book .lnc{display:flex;gap:3mm;align-items:center;border:1px solid #D9D2C4;border-radius:3mm;padding:2mm 4mm;background:#fff;max-width:150mm;margin:0 auto}
 .book .lnc.key{border:1.5px solid #2D6A55;background:#F1F7F4}
-.book .lnc .g{font:600 7.5pt Inter,system-ui,sans-serif;color:#2D6A55;text-transform:uppercase;letter-spacing:.05em;width:24mm;flex:none}
-.book .lnc b{font:600 11pt 'Fraunces',Georgia,serif;display:block}
-.book .lnc span{font:8.5pt Inter,system-ui,sans-serif;color:#4A5450;display:block}
-.book .lnc .ph{width:10mm;height:10mm}
-.book .arr{margin:.6mm 0 .6mm 40mm;color:#9AA5A0;font:9pt Inter,system-ui,sans-serif;height:4mm;border-left:1.5px solid #B9C4BE;padding-left:2mm}
-.book .kids{max-width:120mm;font:9pt Inter,system-ui,sans-serif;color:#4A5450;border:1px dashed #C9C2B4;border-radius:3mm;padding:2mm 3mm}
+.book .lnc .g{font-weight:600;font-size:.7em;color:#2D6A55;text-transform:uppercase;letter-spacing:.04em;width:30mm;flex:none}
+.book .lnc b{font-weight:600;font-size:1.05em;display:block}
+.book .lnc span{font-size:.82em;color:#4A5450;display:block}
+.book .lnc .ph{width:14mm;height:14mm;box-shadow:none}
+.book .arr{width:0;height:4mm;border-left:1.5px solid #B9C4BE;margin:.6mm auto}
+.book .kids{max-width:150mm;margin:0 auto;font-size:.85em;color:#4A5450;border:1px dashed #C9C2B4;border-radius:3mm;padding:2mm 4mm}
 .prset{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:10px 0}
 .prset label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut2)}
 .prset label.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
@@ -321,16 +338,15 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
 @media screen{
   body.pr-read #prgo{display:none}
   body.pr-read #printv{padding:58px 0 0;background:#fff}
-  body.pr-read .book{width:auto;max-width:760px;padding:20px 18px 60px;font-size:16.5px;line-height:1.6}
-  body.pr-read .book .cover{padding:30px 0}
-  body.pr-read .book h1{font-size:30px}
-  body.pr-read .book .life,body.pr-read .book .brel,body.pr-read .book figcaption,body.pr-read .book .mem small,body.pr-read .book .lnc span,body.pr-read .book .kids,body.pr-read .book .lines p{font-size:13.5px!important}
-  body.pr-read .book .prepis{font-size:14px;line-height:1.55}
-  body.pr-read .book figure img{max-height:none}
-  body.pr-read .book .cover p{font-size:16px}
-  body.pr-read .book .lnc .g{width:74px;font-size:10px}
-  body.pr-read .book .lnc b{font-size:15px}
-  body.pr-read .book .arr{margin-left:40px}
+  body.pr-read .book{width:auto;max-width:760px;padding:20px 18px 60px;font-size:17px;line-height:1.6}
+  body.pr-read .book .cover{height:auto;min-height:70vh;padding:30px 16px;margin-bottom:28px}
+  body.pr-read .book .cover h1{font-size:36px}
+  body.pr-read .book .cover img,body.pr-read .book figure img{max-width:100%;max-height:none}
+  body.pr-read .book .toc ul{columns:1}
+  body.pr-read .book .chead{margin-top:36px}
+  body.pr-read .book .ph{width:84px;height:84px}
+  body.pr-read .book .lnc .ph{width:44px;height:44px}
+  body.pr-read .book .lnc .g{width:74px}
 }
 @media print{
   html.pr-on,body.pr-on{width:auto!important;height:auto!important;overflow:visible!important}
@@ -1575,15 +1591,17 @@ function lineHtml(L, photos, rootPair){
     if (i) h+=`<div class="arr"></div>`;
     h+=`<div class="lnc ${k===L.st||k===r?'key':''}">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div class="g">${d===0?'střed stromu':genName(d)}</div><div><b>${esc(p.n)}</b>${info?`<span>${info}</span>`:''}${co?`<span>∞ ${esc(P()[co].n)}</span>`:''}</div></div>`; });
   const kids=childrenOf(r).filter(ex);
-  if (kids.length){ h+=`<div class="arr"></div><div class="kids"><b style="font:600 9pt Inter,system-ui,sans-serif">Děti:</b> ${kids.map(c=>esc(P()[c].n)+(childrenOf(c).length?` (vnoučata: ${childrenOf(c).map(g=>esc(P()[g].n.split(' ')[0])).join(', ')})`:'')).join(' · ')}</div>`; }
+  if (kids.length){ h+=`<div class="arr"></div><div class="kids"><b>Děti:</b> ${kids.map(c=>esc(P()[c].n)+(childrenOf(c).length?` (vnoučata: ${childrenOf(c).map(g=>esc(P()[g].n.split(' ')[0])).join(', ')})`:'')).join(' · ')}</div>`; }
   return h+'</div>';
 }
 async function buildBook(o){
   const docImgs={};
   if (o.docs){ const ids=[...new Set(noSper(()=>bookPeople(o)).flatMap(k=>docsOf(k).map(d=>d.id)))]; for (const id of ids) docImgs[id]=await docImg(id,null); }
-  return noSper(()=>bookHtml(o,docImgs));
+  const wd=noSper(()=>{ const r=DEFAULT_ROOT.filter(ex); return r.length>1?wedPhoto(r[0],r[1]):null; });
+  const cover=wd ? await docImg(wd.id,null) : null;
+  return noSper(()=>bookHtml(o,docImgs,cover));
 }
-function bookHtml(o,docImgs){
+function bookHtml(o,docImgs,cover){
   const ks=bookPeople(o), byr=k=>{ const y=+yr(P()[k].b); return y||9999; };
   const groups={};
   for (const k of ks){ const p=P()[k]; const g=(p.gen??0)>0 && p.line ? 'Rod '+(p.line==='Šperlich'?'Šperlichů':p.line) : (isSper(k)?'Rod Šperlichů':'Dnešní rodina'); (groups[g]=groups[g]||[]).push(k); }
@@ -1592,26 +1610,35 @@ function bookHtml(o,docImgs){
     .sort((a,b)=>(a.g==='Dnešní rodina')-(b.g==='Dnešní rodina') || (a.g==='Další předci')-(b.g==='Další předci') || byr(a.ks[0])-byr(b.ks[0]));
   const names=l=>l.filter(ex).map(x=>esc(P()[x].n)).join(', ')||'—';
   const shownDocs=new Set();
+  const relHtml=k=>{ const rows=[], add=(l,l2)=>{ const v=l2.filter(ex); if (v.length) rows.push([l,names(v)]); };
+    add('Rodiče',parentsOf(k)); add('Partner',partnersOf(k)); add('Děti',childrenOf(k));
+    for (const x of partnersOf(k).filter(ex)){ if (wedDate(k,x)) rows.push(['Sňatek',esc(wedDate(k,x))+' ('+names([x])+')']);
+      if (metDate(k,x)) rows.push(['Seznámení',esc(metDate(k,x))+' ('+names([x])+')']);
+      if (divDate(k,x)) rows.push(['Rozvedeni',esc(divText(divDate(k,x)).trim())+' ('+names([x])+')']); }
+    return rows.length?`<div class="brel">${rows.map(([l,v])=>`<b>${l}</b><span>${v}</span>`).join('')}</div>`:''; };
   const art=k=>{ const p=P()[k], ph=o.photos?phUrl(k):'';
     const life=[p.maiden&&!p.maiden.startsWith('?')?'roz. '+esc(p.maiden):'', p.b?'* '+esc(p.b)+(p.bp?', '+esc(p.bp):''):'', p.d?'† '+esc(p.d):'', p.occ?esc(p.occ):'', p.res&&living(k)?'bydlí: '+esc(p.res):'', k===AUTHOR?'autor rodokmenu v kooperaci s Claude Code':''].filter(Boolean).join(' · ');
     const mem=o.mem?D.memories.filter(m=>m.p===k):[];
     const docs=o.docs?docsOf(k).filter(d=>docImgs[d.id]):[];
     let h=`<article id="o-${k}" class="${(p.facts||[]).join('').length+mem.map(m=>m.text).join('').length>2500||docs.length?'long':''}"><div class="hd">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div><h3>${esc(p.n)}</h3>${life?`<div class="life">${life}</div>`:''}</div></div>
-      <div class="brel">Rodiče: ${names(parentsOf(k))} · Partner: ${names(partnersOf(k))} · Děti: ${names(childrenOf(k))}${partnersOf(k).filter(x=>ex(x)&&wedDate(k,x)).map(x=>`<br>Sňatek: ${esc(wedDate(k,x))} (${names([x])})`).join('')}${partnersOf(k).filter(x=>ex(x)&&metDate(k,x)).map(x=>`<br>Seznámení: ${esc(metDate(k,x))} (${names([x])})`).join('')}${partnersOf(k).filter(x=>ex(x)&&divDate(k,x)).map(x=>`<br>Rozvedeni${esc(divText(divDate(k,x)))} (${names([x])})`).join('')}</div>`;
+      ${relHtml(k)}`;
     if (p.story) h+=`<h4>Příběh</h4><p style="margin:0">${esc(p.story)}</p>`;
     if (factsOf(p).length) h+=`<h4>${p.c==='o'?'Co víme z matrik':'Co víme'}</h4><ul>${factsOf(p).map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
     if (petsOf(k).length) h+=`<h4>Mazlíčci</h4><ul>${petsOf(k).map(x=>`<li>${PETK[x.k]||'🐾'} ${esc(x.n)}${petLife(x)?' ('+esc(petLife(x))+')':''}</li>`).join('')}</ul>`;
     if (mem.length) h+=`<h4>Vzpomínky rodiny</h4>${mem.map(m=>`<div class="mem">${esc(plainText(m.text))}<small>— ${esc(P()[m.who]?P()[m.who].n:'?')}, ${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div>`).join('')}`;
     if (docs.length){ h+=`<h4>Dokumenty</h4>`; for (const d of docs){
-      if (shownDocs.has(d.id)){ h+=`<p style="font:9pt Inter,system-ui,sans-serif;color:#5E6863;margin:1mm 0">📄 ${esc(d.title||'Dokument')} – je uveden výše u: ${names((d.p||[]).filter(x=>x!==k && shownDocs.has(d.id)).slice(0,1))}</p>`; continue; }
+      if (shownDocs.has(d.id)){ h+=`<p class="seen">📄 ${esc(d.title||'Dokument')} – je uveden výše u: ${names((d.p||[]).filter(x=>x!==k && shownDocs.has(d.id)).slice(0,1))}</p>`; continue; }
       shownDocs.add(d.id);
       h+=`<figure><img src="${docImgs[d.id]}" alt=""><figcaption>${esc(d.title||'Dokument')}${(d.p||[]).length>1?` · týká se: ${names(d.p)}`:''}</figcaption>${o.prepis&&d.text?`<div class="prepis">${esc(d.text)}</div>`:''}${zletNote(d)?`<div class="prepis">💡 ${zletNote(d)}</div>`:''}</figure>`; } }
     return h+'</article>'; };
   const today=new Date().toLocaleDateString('cs-CZ',{day:'numeric',month:'long',year:'numeric'});
-  return `<div class="book"><div class="cover"><h1>${esc(o.btitle||'Naše rodina')}</h1><p>Kniha příběhů, zápisů z matrik a vzpomínek</p><p style="margin-top:14mm">${ks.length} osob · stav k ${today}</p></div>
-    <div class="toc"><h2>Obsah</h2>${chs.map(c=>`<p style="margin:3mm 0 1mm"><b>${esc(c.g)}</b></p><ul>${c.ks.map(k=>`<li>${esc(P()[k].n)}${yr(P()[k].b)?` (${yr(P()[k].b)})`:''}</li>`).join('')}</ul>`).join('')}${o.lines?'<p style="margin:3mm 0 1mm"><b>Přímé linie</b> – zjednodušený rodokmen po rodech (hned za obsahem)</p>':''}</div>
-    ${o.lines?(()=>{ const roots=S.root.filter(ex), LS=directLines(roots); return LS.length?`<div class="lines"><h2 class="ch" style="break-before:auto;page-break-before:auto">Přímé linie – zjednodušený rodokmen</h2><p style="font:9.5pt Inter,system-ui,sans-serif;color:#4A5450;margin:0 0 5mm">Každá linie vede od nejstaršího známého předka rovnou dolů až k ${roots.map(k=>esc(P()[k].n)).join(' a ')}. Zeleně orámovaný je člověk, přes kterého se rod do naší rodiny dostal.</p>${LS.map(L=>lineHtml(L,o.photos,roots.length>1)).join('')}</div>`:''; })():''}
-    ${chs.map(c=>`<h2 class="ch">${esc(c.g)}</h2>${c.ks.map(art).join('')}`).join('')}</div>`;
+  const orn='<div class="orn">❦</div>';
+  const cnt=n=>n+' '+(n===1?'osoba':n<5&&n>1?'osoby':'osob');
+  const span=l=>{ const y=l.map(k=>+yr(P()[k].b)).filter(Boolean); return y.length?` · narození ${Math.min(...y)}–${Math.max(...y)}`:''; };
+  return `<div class="book ${o.size==='norm'?'':'big'}"><div class="cover">${orn}<h1>${esc(o.btitle||'Naše rodina')}</h1><p class="sub">Kniha příběhů, zápisů z matrik a vzpomínek</p>${cover?`<img src="${cover}" alt="">`:''}${orn}<p>${cnt(ks.length)} · stav k ${today}</p></div>
+    <div class="toc"><h2>Obsah</h2>${orn}${o.lines?'<p style="text-align:center;margin:0"><b>Přímé linie</b> – zjednodušený rodokmen (hned za obsahem)</p>':''}${chs.map(c=>`<h3>${esc(c.g)}</h3><ul>${c.ks.map(k=>`<li>${esc(P()[k].n)}<i></i>${yr(P()[k].b)?`<span>${yr(P()[k].b)}</span>`:''}</li>`).join('')}</ul>`).join('')}</div>
+    ${o.lines?(()=>{ const roots=S.root.filter(ex), LS=directLines(roots); return LS.length?`<div class="lines"><h2 class="ch" style="break-before:auto;page-break-before:auto">Přímé linie – zjednodušený rodokmen</h2><p>Každá linie vede od nejstaršího známého předka rovnou dolů až k ${roots.map(k=>esc(P()[k].n)).join(' a ')}. Zeleně orámovaný je člověk, přes kterého se rod do naší rodiny dostal.</p>${LS.map(L=>lineHtml(L,o.photos,roots.length>1)).join('')}</div>`:''; })():''}
+    ${chs.map(c=>`<div class="chead"><h2 class="ch">${esc(c.g)}</h2><p>${cnt(c.ks.length)}${span(c.ks)}</p>${orn}</div>${c.ks.map(art).join('')}`).join('')}</div>`;
 }
 async function waitImages(el){ await Promise.all([...el.querySelectorAll('img')].map(i=>i.complete?null:new Promise(r=>{ i.onload=i.onerror=r; }))); }
 function prOpen(title, pageCss, zoomFit, pageW){
@@ -1655,6 +1682,7 @@ function renderPrintAdmin(){
     <div class="prset">
       <label>Koho zahrnout<select data-po="who"><option value="story" ${o.who==='story'?'selected':''}>jen ty, o kterých něco víme</option><option value="all" ${o.who==='all'?'selected':''}>všechny osoby ve stromu</option><option value="dead" ${o.who==='dead'?'selected':''}>jen předky (zesnulé)</option></select></label>
       <label>Název knihy<input type="text" data-po="btitle" value="${esc(o.btitle)}"></label>
+      <label>Velikost písma<select data-po="size"><option value="big" ${o.size!=='norm'?'selected':''}>velké (pro babičku)</option><option value="norm" ${o.size==='norm'?'selected':''}>běžné (méně stran)</option></select></label>
       <label class="ck"><input type="checkbox" data-po="lines" ${o.lines?'checked':''}> přímé linie (zjednodušený rodokmen)</label>
       <label class="ck"><input type="checkbox" data-po="mem" ${o.mem?'checked':''}> vzpomínky rodiny</label>
       <label class="ck"><input type="checkbox" data-po="docs" ${o.docs?'checked':''}> dokumenty a skeny</label>
@@ -1673,7 +1701,7 @@ function renderPrintAdmin(){
   pane.querySelector('#prbook').onclick=async e=>{ const b=e.target; b.disabled=true; b.textContent='Připravuji…';
     try { const ks=bookPeople(PRO); if (PRO.bphotos) await ensureAllPhotos(ks);
       const html=await buildBook({...PRO, photos:PRO.bphotos}); const pv=document.getElementById('printv'); pv.innerHTML=`<div class="prz">${html}</div>`;
-      await waitImages(pv); prOpen('Kniha příběhů', 'size:A4 portrait;margin:14mm 0', true, 210);
+      await waitImages(pv); prOpen('Kniha příběhů', 'size:A4 portrait;margin:14mm 0;@bottom-center{content:counter(page);font:11pt Georgia,serif;color:#6B726E}}@page:first{@bottom-center{content:none}', true, 210);
     } catch(er){ toast(er.message); } finally { b.disabled=false; b.textContent='Náhled a tisk knihy'; } };
 }
 
@@ -1712,7 +1740,7 @@ async function exportBook(read){
   const pv=document.getElementById('printv'); pv.innerHTML=`<div class="prz">${await buildBook(o)}</div>`;
   await waitImages(pv);
   document.body.classList.toggle('pr-read', !!read);
-  prOpen(read?'Kniha příběhů':'Kniha příběhů – uložte jako PDF', 'size:A4 portrait;margin:14mm 0', !read, 210);
+  prOpen(read?'Kniha příběhů':'Kniha příběhů – uložte jako PDF', 'size:A4 portrait;margin:14mm 0;@bottom-center{content:counter(page);font:11pt Georgia,serif;color:#6B726E}}@page:first{@bottom-center{content:none}', !read, 210);
   pv.scrollTop=0;
 }
 /* samostatná HTML stránka: strom i kniha v jednom souboru, funguje bez internetu */
@@ -1729,8 +1757,8 @@ async function exportHtml(){
 #xt{position:fixed;left:0;right:0;top:54px;bottom:0;overflow:auto;cursor:grab}
 #xw{position:relative;overflow:hidden}#xi{position:absolute;left:0;top:0;transform-origin:0 0;width:${W}px;height:${H}px}
 #xi .card{cursor:pointer}#xi .card.hit{outline:4px solid #B4602D}
-#xb{display:none;padding-top:54px}#xb .book{width:auto;max-width:760px;padding:20px 18px 60px;font-size:16px}
-#xb .book figure img{max-height:none}#xb .book .cover{padding-top:30px}
+#xb{display:none;padding-top:54px}#xb .book{width:auto;max-width:760px;padding:20px 18px 60px;font-size:17px}
+#xb .book figure img{max-height:none;max-width:100%}#xb .book .cover{height:auto;padding:30px 16px}#xb .book .cover h1{font-size:36px}#xb .book .cover img{max-width:100%}#xb .book .toc ul{columns:1}#xb .book .chead{margin-top:36px}
 body.kn #xt{display:none}body.kn #xb{display:block}body.kn .zm{display:none}
 @media print{#xbar{display:none}#xb{padding:0}}`;
   const js=`(function(){

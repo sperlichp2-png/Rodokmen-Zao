@@ -276,69 +276,79 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
 .tp .vp{position:absolute;overflow:hidden;overflow:clip;contain:strict}
 .tp .in{position:absolute;transform-origin:0 0}
 .tp .in .card,#xi .card{cursor:default;box-shadow:none;padding:0 5px;gap:6px}
-.tp .in .card .av{width:36px;height:36px;font-size:13px}
-.tp .in .card .nm b{font-size:15px;line-height:1.08;letter-spacing:-.01em}
-.tp .in .card .nm span{font-size:12px;line-height:1.2;color:#3F4744}
+.tp .in .card{border:1.4px solid #555;background:#fff}
+.tp .in .card .nm:first-child{padding-left:5px}.tp .in .card.partner{border-color:#999}.tp .in .card.dup{border:1.4px dashed #888}
+.tp .in .card .av{width:38px;height:38px;font-size:13px;border:1px solid #888}
+.tp .in .card .nm b{font-size:15.5px;line-height:1.06;letter-spacing:-.01em;color:#000}
+.tp .in .card .nm span{font-size:12.5px;letter-spacing:-.015em;line-height:1.2;color:#222}
+.tp .in svg path{stroke:#444}.tp .in .collabel{color:#222;font-size:14px;white-space:nowrap;letter-spacing:.03em}
+.tp .in .ring{background:#fff!important;color:#111!important;border:1.4px solid #333}
+.tp .mk{position:absolute;width:5mm;font:700 7pt/1 Georgia,serif;color:#555;margin-top:-1.2mm;padding:0 .6mm;box-sizing:border-box}
+.tp .gd{position:absolute;inset:14mm 17mm;font:11pt/1.45 'Source Serif 4',Georgia,serif;color:#111}
+.tp .gd h2{font-size:24pt;text-align:center;margin:0}.tp .gd .c{text-align:center;font-style:italic;margin:1mm 0 5mm}.tp .gd ol{margin:5mm 0 0;padding-left:6mm}.tp .gd li{margin:1mm 0}
 .tp .cut{position:absolute;border:0 dashed #9AA19D}
 .tp .lab{position:absolute;font:500 8pt Inter,system-ui,sans-serif;color:#7A817D;white-space:nowrap}
 .tp .ttl{position:absolute;left:7mm;top:1.5mm;font:600 10pt 'Fraunces',Georgia,serif;color:#1E2422}
 .book{width:210mm;background:#fff;margin:0 auto;padding:16mm 17mm;font:11.5pt/1.55 'Source Serif 4',Georgia,'Times New Roman',serif;color:#1E2422;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .book.big{font-size:14pt}
 .book h1,.book h2,.book h3,.book h4{font-family:'Source Serif 4',Georgia,serif;break-after:avoid;page-break-after:avoid}
-.book .orn{display:flex;align-items:center;justify-content:center;gap:4mm;color:#B08D2E;font-size:1.2em;margin:5mm 0}
-.book .orn::before,.book .orn::after{content:'';width:28mm;border-top:1px solid #C9A227}
-.book .cover{text-align:center;break-after:page;page-break-after:always;border:1.5px solid #2D6A55;outline:.5px solid #C9A227;outline-offset:-3mm;height:262mm;box-sizing:border-box;padding:14mm 12mm;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden}
+.book .orn{text-align:center;margin:4mm 0;line-height:0;color:#6E5A1E}.book .orn svg{width:92mm;max-width:80%;height:auto}
+.book .hr{text-align:center;line-height:0;color:#4a4a4a;margin:6mm 0 5mm}.book .hr svg{width:46mm;height:auto}
+.book .pg .fr{position:absolute;inset:0;width:210mm;height:296mm;color:#6E5A1E;pointer-events:none}
+.book .bstory::first-letter{font-size:3.05em;float:left;line-height:.78;padding:.06em .09em 0 0;font-weight:600;color:#1F4D3D}
+.book .cover{text-align:center;break-after:page;page-break-after:always;position:relative;height:262mm;box-sizing:border-box;padding:14mm 12mm;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden}
 .book .cover h1{font-size:44pt;line-height:1.15;color:#1F4D3D;margin:0}
 .book .cover p{color:#4A5450;margin:1mm 0}
 .book .cover .sub{font-size:1.25em;font-style:italic}
-.book .cover img{max-width:125mm;max-height:115mm;border:2mm solid #fff;outline:1px solid #C9A227;margin:6mm 0}
+.book .cover img{max-width:125mm;max-height:115mm;border:2mm solid #fff;outline:.4mm solid #6E5A1E;margin:4mm 0 6mm}
 .book .toc{break-after:page;page-break-after:always}
 .book .toc h2,.book h2.ch{font-size:1.9em;font-weight:600;color:#1F4D3D;text-align:center;margin:0}
-.book .toc h3{font-size:1.15em;color:#2D6A55;border-bottom:1px solid #C9A227;margin:5mm 0 2mm;padding-bottom:1mm}
-.book .toc ul{list-style:none;margin:0;padding:0;columns:2;column-gap:10mm}
+.book .toc h3{font-size:1.15em;color:#2D6A55;border-bottom:4px double #6E5A1E;margin:5mm 0 2mm;padding-bottom:1mm}
+.book .toc li::marker{content:''}.book .toc ul{list-style:none;margin:0;padding:0;columns:2;column-gap:10mm}
 .book .toc li{display:flex;gap:2mm;align-items:baseline;break-inside:avoid;margin:.4mm 0}
 .book .toc li i{flex:1;border-bottom:1px dotted #B9B2A4}
 .book .toc li em{font-style:normal}.book .toc li small{color:#6B726E;font-size:.8em;white-space:nowrap}
 .book .toc li span{color:#1E2422;font-size:.95em}.book:not(.paged) .toc li i,.book:not(.paged) .toc li .no{display:none}
-.book .glos p{margin:0 0 2mm;break-inside:avoid;page-break-inside:avoid}.book .glos b{color:#2D6A55}
+.book .glos{font-size:.86em;line-height:1.45}.book .glos p{margin:0 0 1.6mm;break-inside:avoid;page-break-inside:avoid}.book .glos b{color:#2D6A55}
 .book .chead{break-before:page;page-break-before:always;break-after:avoid;page-break-after:avoid;margin:0 0 6mm;text-align:center}
 .book .chead p{margin:0;color:#6B726E;font-style:italic}
 .book article{break-inside:avoid;page-break-inside:avoid;margin:0 0 9mm}
 .book article.long{break-inside:auto;page-break-inside:auto}
-.book .hd{display:flex;gap:5mm;align-items:center;border-bottom:1.5px solid #2D6A55;padding-bottom:3mm;margin-bottom:3mm;break-inside:avoid;break-after:avoid;page-break-after:avoid}
-.book .ph{width:30mm;height:30mm;border-radius:50%;background-size:cover;background-position:center;flex:none;border:1px solid #C9A227;box-shadow:0 0 0 1mm #fff,0 0 0 1.3mm #E5D9B5}
+.book .hd{display:flex;gap:5mm;align-items:center;border-bottom:4px double #6E5A1E;padding-bottom:3mm;margin-bottom:3mm;break-inside:avoid;break-after:avoid;page-break-after:avoid}
+.book .ph{width:30mm;height:30mm;border-radius:50%;background-size:cover;background-position:center;flex:none;border:.5mm solid #fff;outline:.35mm solid #6E5A1E;outline-offset:.6mm;margin:1mm}
 .book h3{font-size:1.5em;font-weight:600;line-height:1.25;margin:0;color:#1E2422}
 .book .life{color:#4A5450;font-size:.95em;margin-top:1mm}
-.book .brel{display:grid;grid-template-columns:auto 1fr;gap:.6mm 4mm;background:#F6F3EC;border-radius:2.5mm;padding:3mm 4mm;font-size:.92em;margin:0 0 3mm;break-inside:avoid;page-break-inside:avoid}
+.book .brel{display:grid;grid-template-columns:auto 1fr;gap:.6mm 4mm;padding:0 0 0 1mm;font-size:.92em;margin:0 0 3mm;break-inside:avoid;page-break-inside:avoid}
 .book .brel b{color:#2D6A55;font-weight:600}
 .book h4{font-size:1.08em;font-weight:600;color:#2D6A55;margin:4mm 0 1.5mm}
 .book p{orphans:3;widows:3}
 .book ul{margin:0;padding-left:6mm}
 .book li{margin:.8mm 0;orphans:2;widows:2}
-.book li::marker{color:#B08D2E}
-.book .mem{margin:2mm 0;padding:2.5mm 4mm;background:#FBF7E9;border-left:1mm solid #C9A227;font-style:italic;break-inside:avoid;page-break-inside:avoid}
+.book li::marker{color:#6E5A1E;content:'◆  ';font-size:.55em}
+.book .mem{margin:2mm 0;padding:1mm 8mm 1mm 11mm;position:relative;font-style:italic;break-inside:avoid;page-break-inside:avoid}
+.book .mem::before{content:'„';position:absolute;left:2mm;top:-4mm;font-size:3.2em;line-height:1;color:#6E5A1E;font-style:normal}
 .book .mem small{display:block;font-style:normal;font-size:.8em;color:#6B726E;margin-top:1mm}
 .book figure{margin:4mm 0;text-align:center}
-.book figure img{max-width:100%;max-height:135mm;display:block;margin:0 auto;border:1px solid #C9C2B4;break-inside:avoid;page-break-inside:avoid}
+.book figure img{max-width:100%;max-height:135mm;display:block;margin:1.5mm auto 3mm;border:1.5mm solid #fff;outline:.35mm solid #6E5A1E;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid}
 .book figcaption{font-size:.85em;font-style:italic;color:#4A5450;margin-top:1.5mm}
-.book .prepis{text-align:left;white-space:pre-wrap;font-size:.86em;line-height:1.5;background:#F7F4EE;border-radius:2mm;padding:3mm 4mm;margin-top:2mm}
+.book .prepis{text-align:left;white-space:pre-wrap;font-size:.86em;line-height:1.5;border-left:.4mm solid #777;padding:0 0 0 4mm;margin-top:3mm}
 .book .seen{font-size:.85em;color:#5E6863;margin:1mm 0}
 .book .lines{break-before:page;page-break-before:always}
 .book .lines>p{color:#4A5450;font-size:.9em;text-align:center;margin:0 0 6mm}
 .book .ln{break-inside:avoid;page-break-inside:avoid;margin:0 0 8mm}
 .book .ln h3{margin:0}.book .ln .lsub{font-size:.85em;color:#5E6863;margin:0 0 3mm}
-.book .lnc{display:flex;gap:3mm;align-items:center;border:1px solid #D9D2C4;border-radius:3mm;padding:2mm 4mm;background:#fff;max-width:150mm;margin:0 auto}
-.book .lnc.key{border:1.5px solid #2D6A55;background:#F1F7F4}
+.book .lnc{display:flex;gap:3mm;align-items:center;border:1px solid #888;border-radius:3mm;padding:2mm 4mm;background:#fff;max-width:150mm;margin:0 auto}
+.book .lnc.key{border:2.5px double #1F4D3D;border-width:4px}
 .book .lnc .g{font-weight:600;font-size:.7em;color:#2D6A55;text-transform:uppercase;letter-spacing:.04em;width:30mm;flex:none}
 .book .lnc b{font-weight:600;font-size:1.05em;display:block}
 .book .lnc span{font-size:.82em;color:#4A5450;display:block}
 .book .lnc .ph{width:14mm;height:14mm;box-shadow:none}
-.book .arr{width:0;height:4mm;border-left:1.5px solid #B9C4BE;margin:.6mm auto}
+.book .arr{width:0;height:4mm;border-left:1.5px solid #555;margin:.6mm auto}
 .book .kids{max-width:150mm;margin:0 auto;font-size:.85em;color:#4A5450;border:1px dashed #C9C2B4;border-radius:3mm;padding:2mm 4mm}
 .book.paged{padding:0;background:none;width:210mm}
 .book .pg{width:210mm;height:296mm;box-sizing:border-box;padding:14mm 17mm 0;background:#fff;position:relative;overflow:hidden;margin:0 auto 8mm;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .book .pgc{display:flow-root}
-.book .pgn{position:absolute;left:0;right:0;bottom:7mm;text-align:center;font-size:10pt;color:#6B726E}
+.book .pgn{position:absolute;left:0;right:0;bottom:5.2mm;text-align:center;font-size:10pt;line-height:1.2;color:#222}
 .book .pg .cover{height:262mm}
 .book.paged .toc,.book.paged .cover,.book.paged .lines,.book.paged .chead,.book.paged h2.ch{break-before:auto;page-break-before:auto;break-after:auto;page-break-after:auto}
 .prset{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:10px 0}
@@ -600,7 +610,7 @@ const DEFAULT_ROOT = ['z1','b1'];
 const CFG = window.NR_CONFIG || {};
 const UIKEY = 'nase-rodina-ui', SIDKEY = 'nase-rodina-sid', PARENTKEY = 'nase-rodina-sid-rodic';
 const APP_URL = CFG.appUrl || (location.origin + location.pathname);
-const CW=184, CH=52, SLOT=62; let COL=256;  // COL se pro tisk zužuje
+const CW=184, CH=52, SLOT=62; let COL=256, TIGHT=false;  // pro tisk se sloupce zúží (COL) a větve přisunou k sobě (TIGHT)
 const DOT = {o:'#2D6A55', r:'#3F5A8F', n:'#C9A227', a:'#B4602D'};
 
 let S = {root: DEFAULT_ROOT.slice(), sel: null, tab: 'tree', qsel: null};
@@ -735,9 +745,10 @@ function sub(k){
   const p=P()[k], parts=[];
   if (p.maiden && !p.maiden.startsWith('?')) parts.push('roz. '+p.maiden);
   const b=yr(p.b), d=yr(p.d), asi=(p.b||'').startsWith('asi')?'asi ':'';
-  if (b && d) parts.push(asi+b+' – '+d);
+  const ds=String(p.d||''), pre=(/^\s*(před|po|asi)\s/i.exec(ds)||[])[1], ys=ds.match(/\d{4}/g)||[], dd=/^mezi/i.test(ds)&&ys[1]?ys[0]+'–'+ys[1]:(pre?pre.toLowerCase()+' ':'')+d;
+  if (b && d) parts.push(asi+b+' – '+dd);
   else if (b) parts.push('* '+asi+b+(!parts.length && place(p.bp) ? ' · '+place(p.bp) : ''));
-  else if (d) parts.push('† '+d);
+  else if (d) parts.push('† '+dd);
   else if (p.occ && !parts.length) parts.push(p.occ);
   if (!parts.length) parts.push(living(k) ? 'údaje doplní rodina' : '');
   return parts.join(' · ');
@@ -779,7 +790,28 @@ function layout(){
     parts.forEach((s,i)=>lines.push({kind:'sp', a:k, b:s, d, y1:y+CH/2, y2:y+(sibs.length+1+i)*SLOT+CH/2}));
     return y;
   }
-  const rootYs = R.map((k,i)=>{ if (i) cur += SLOT*0.6; return A(k,0); });
+  // --- těsné rozložení pro tisk: podstromy se zasunou do sebe, jak jen to jde bez překrytí ---
+  const shiftT=(T,dy)=>{ T.y+=dy; T.items.forEach(i=>i.y+=dy); T.ls.forEach(l=>{ for (const q of ['pys','tys','ys']) if (l[q]) l[q]=l[q].map(v=>v+dy); for (const q of ['y','y1','y2']) if (l[q]!=null) l[q]+=dy; }); for (const c in T.con) T.con[c]=T.con[c].map(v=>v+dy); };
+  const joinT=(Ts,gap)=>{ const out={items:[],ls:[],con:{},ys:[]};
+    for (const T of Ts){ let dy=null; for (const c in T.con) if (out.con[c]) dy=Math.max(dy??-1e9, out.con[c][1]+gap-T.con[c][0]); if (dy!=null) shiftT(T,dy);
+      out.items.push(...T.items); out.ls.push(...T.ls); out.ys.push(T.y); for (const c in T.con){ const a=out.con[c], b=T.con[c]; out.con[c]=a?[Math.min(a[0],b[0]),Math.max(a[1],b[1])]:[...b]; } }
+    return out; };
+  function AT(k,d){
+    maxD=Math.max(maxD,d);
+    if (placed.has(k)) return {y:0, items:[{id:k,d,y:0,dup:true}], ls:[], con:{[d]:[0,CH]}};
+    placed.add(k);
+    const sibs=siblingsOf(k).filter(q=>!ancSet.has(q)&&!placed.has(q)&&!(R.length>1&&R.includes(k)&&R.includes(q))); sibs.forEach(q=>placed.add(q));
+    const parts=partnersOf(k).filter(q=>!ancSet.has(q)&&!placed.has(q)&&!R.includes(q)); parts.forEach(q=>placed.add(q));
+    const J=joinT(parentsOf(k).map(q=>AT(q,d+1)),SLOT-CH), y=J.ys.length?J.ys.reduce((a,b)=>a+b)/J.ys.length:0, stack=[k,...sibs,...parts];
+    stack.forEach((q,i)=>J.items.push({id:q,d,y:y+i*SLOT,partner:i>sibs.length,of:k}));
+    J.con[d]=[y,y+(stack.length-1)*SLOT+CH];
+    if (J.ys.length){ const pys=J.ys.map(v=>v+CH/2), tys=[k,...sibs].map((q,i)=>y+i*SLOT+CH/2); J.ls.push({kind:'anc',d,pys,tys,hyp:P()[k].hf||P()[k].hm}); J.con['g'+d]=[Math.min(...pys,...tys)-CH/2,Math.max(...pys,...tys)+CH/2]; }
+    parts.forEach((q,i)=>J.ls.push({kind:'sp',a:k,b:q,d,y1:y+CH/2,y2:y+(sibs.length+1+i)*SLOT+CH/2}));
+    return {y,items:J.items,ls:J.ls,con:J.con};
+  }
+  let rootYs;
+  if (TIGHT){ const J=joinT(R.map(k=>AT(k,0)),SLOT*.4); anc.push(...J.items); lines.push(...J.ls); rootYs=J.ys; }
+  else rootYs = R.map((k,i)=>{ if (i) cur += SLOT*0.6; return A(k,0); });
   const X = d => (maxD-d)*COL;
   for (const a of anc){ const n={id:a.id, x:X(a.d), y:a.y, dup:a.dup, partner:a.partner, root:R.includes(a.id)&&a.d===0}; nodes.push(n); if(!a.dup) pos[a.id]=n; }
   // potomci – nejdřív struktura, pak velikosti, pak umístění (nic se nepřekrývá)
@@ -809,6 +841,15 @@ function layout(){
     if (ks.length) lines.push({kind:'desc', x1:x+CW, y:y+CH/2, x2:X(0)+COL*(lvl+1)+20, ys});
     return y;
   }
+  function DT(k,lvl){
+    const {sp,ks}=DK[k], J=joinT(ks.map(c=>DT(c,lvl+1)),12), x=X(0)+COL*lvl+20, sh=stackH(k), cy=J.ys;
+    let y=cy.length?(cy[0]+cy[cy.length-1])/2-(sh-CH)/2:0;
+    if (cy.length){ const near=cy.reduce((a,b)=>Math.abs(b-y)<Math.abs(a-y)?b:a); if (Math.abs(near-y)<SLOT*.9) y=near; }
+    J.items.push({id:k,x,y}); sp.forEach((q,i)=>{ J.items.push({id:q,x:x+16,y:y+SLOT*(i+1),partner:true}); J.ls.push({kind:'dsp',a:k,b:q,x:x+7,y1:y+CH,y2:y+SLOT*(i+1)+CH/2}); });
+    J.con[lvl]=[y,y+sh];
+    if (cy.length){ const ys=cy.map(v=>v+CH/2); J.ls.push({kind:'desc',x1:x+CW,y:y+CH/2,x2:X(0)+COL*(lvl+1)+20,ys}); J.con['g'+lvl]=[Math.min(y+CH/2,...ys)-CH/2,Math.max(y+CH/2,...ys)+CH/2]; }
+    return {y,items:J.items,ls:J.ls,con:J.con};
+  }
   const rk = [...new Set(R.flatMap(k=>childrenOf(k)))].filter(c=>!ancSet.has(c)&&!placed.has(c))
     .sort((a,b)=>(yr(P()[a].b)||'9999').localeCompare(yr(P()[b].b)||'9999'));
   let mid;
@@ -816,10 +857,14 @@ function layout(){
   else mid = rootYs[0]+CH/2;
   if (rk.length){
     rk.forEach(c=>placed.add(c)); rk.forEach(build);
+    if (TIGHT){ const J=joinT(rk.map(c=>DT(c,1)),16), a=Math.min(...J.items.map(n=>n.y)), b=Math.max(...J.items.map(n=>n.y))+CH, T={y:0,...J}; shiftT(T,mid-(a+b)/2);
+      T.items.forEach(n=>{ nodes.push(n); pos[n.id]=n; }); lines.push(...T.ls, {kind:'desc', x1:X(0)+CW+(R.length>1?26:0), y:mid, x2:X(0)+COL+20, ys:J.ys.map(v=>v+mid-(a+b)/2+CH/2)}); }
+    else {
     const tot = rk.reduce((a,c)=>a+size(c),0) + GAPF*(rk.length-1);
     let t = mid - tot/2; const ys=[];
     rk.forEach(c=>{ ys.push(D(c,1,t)+CH/2); t += size(c)+GAPF; });
     lines.push({kind:'desc', x1:X(0)+CW+(R.length>1?26:0), y:mid, x2:X(0)+COL+20, ys});
+    }
   }
   const miny = Math.min(...nodes.map(n=>n.y)) - 70;
   nodes.forEach(n=>n.y-=miny);
@@ -1510,98 +1555,124 @@ function openDocAdd(k, doc, photo){
 const PRO = (()=>{ try { return JSON.parse(localStorage.getItem('nase-rodina-tisk'))||{}; } catch(e){ return {}; } })();
 const proSave = ()=>{ try { localStorage.setItem('nase-rodina-tisk', JSON.stringify(PRO)); } catch(e){} };
 const MM = 96/25.4;  // CSS pixelů na milimetr
-function treeSheetsPlan(o){
-  const land=o.orient!=='port', pw=land?297:210, ph=land?210:297, m=7, ov=12;
-  const A=pw-2*m, B=ph-2*m, TW=LAY.W, TH=LAY.H; let cols=Math.max(1,+o.cols||1);
-  const coverW=cols*A-(cols-1)*ov; let k=coverW/TW, rows;
-  if (o.rows==='auto'){ rows=Math.max(1, Math.ceil((TH*k-ov)/(B-ov)-1e-9)); }
-  else { rows=+o.rows; const coverH=rows*B-(rows-1)*ov; k=Math.min(k, coverH/TH); }
-  // když strom nevyplní všechny listy na šířku, zbytečné prázdné listy vynech
-  const need=Math.max(1, Math.ceil((TW*k-ov)/(A-ov)-1e-9)), wanted=cols; if (need<cols) cols=need;
-  const coverW2=cols*A-(cols-1)*ov, coverH=rows*B-(rows-1)*ov;
-  // švy posuneme do mezer mezi kartami; strom se kvůli tomu smí až o 16 % zmenšit
-  let best=null;
-  for (let f=1; f>=0.839; f-=0.02){
-    const kk=k*f, ox=cols>1?0:(coverW2-TW*kk)/2, oy=rows>1?0:Math.max(0,(coverH-TH*kk)/2);
-    const totW=cols>1?TW*kk:coverW2, totH=rows>1?TH*kk:coverH;
-    // kolečka (∞, svatební fotky) se nedělí stejně jako karty; manžele se snažíme nechat na jednom listu
-    const rings=[...(LAY.ring?[[LAY.ring.x-6,LAY.ring.y-15,56]]:[]), ...LAY.weds.map(c=>[c.x-17,c.y-17,34])];
-    const pairs=LAY.nodes.map((n,i)=>n.partner&&i?[LAY.nodes[i-1],n]:null).filter(q=>q&&q[0].x===q[1].x);
-    const X=o.nocut?null:seams(totW, A, ov, cols, [...LAY.nodes.map(n=>[ox+n.x*kk, ox+(n.x+CW)*kk]), ...rings.map(([x,y,d])=>[ox+x*kk, ox+(x+d)*kk])], []);
-    const Y=o.nocut?null:seams(totH, B, ov, rows, [...LAY.nodes.map(n=>[oy+n.y*kk, oy+(n.y+CH)*kk]), ...rings.map(([x,y,d])=>[oy+y*kk, oy+(y+d)*kk])], pairs.map(([u,v])=>[oy+u.y*kk, oy+(v.y+CH)*kk]));
-    const crossed=o.nocut?0:X.crossed+Y.crossed, score=crossed*1000+(1-f)*100;
-    if (!best||score<best.score) best={score,k:kk,ox,oy,totW,totH,crossed,xs:X&&X.at,ys:Y&&Y.at};
-    if (!crossed) break;
-  }
-  return {land,pw,ph,m,ov,A,B,cols,rows,wanted,...best,cardMm:CW*best.k};
+// Strom se rozdělí na svislé pásy (švy vedou mezi sloupci karet) a každý pás zvlášť na listy (švy mezi kartami).
+// Hledá se co největší měřítko, při kterém se vše vejde na daný počet listů; prázdné listy nevznikají.
+const SHEET={m:6, glue:4};  // okraj, který tiskárna nepotiskne, a místo na lepidlo za švem (mm)
+function treeCols(){
+  const xs=[...new Set(LAY.nodes.map(n=>n.x))].sort((a,b)=>a-b), cols=[];
+  for (const x of xs){ const c=cols[cols.length-1]; if (c&&x-c.x<60) continue; cols.push({x}); }
+  const colOf=x=>{ let i=cols.length-1; while (i&&cols[i].x>x+.5) i--; return i; };
+  cols.forEach(c=>{ c.iv=[]; c.soft=[]; c.ext=[]; c.r=0; });
+  LAY.nodes.forEach((n,i)=>{ const c=cols[colOf(n.x)]; c.iv.push([n.y-3,n.y+CH+3]); c.r=Math.max(c.r,n.x+CW);
+    const q=LAY.nodes[i-1]; if (n.partner&&q&&colOf(q.x)===colOf(n.x)) c.soft.push([Math.min(q.y,n.y),Math.max(q.y,n.y)+CH]); });
+  if (LAY.ring) cols[colOf(LAY.ring.x)].iv.push([LAY.ring.y-17,LAY.ring.y+43]);
+  LAY.weds.forEach(w=>cols[colOf(w.x)].iv.push([w.y-19,w.y+19]));
+  for (const p of LAY.paths){ let x=0,y=0; for (const t of p.d.match(/[MHV][^MHV]*/g)||[]){ const v=t.slice(1).trim().split(/[ ,]+/).map(Number);
+    if (t[0]==='M'){ x=v[0]; y=v[1]; } else if (t[0]==='H'){ x=v[0]; } else { cols[colOf(x+7)].ext.push([Math.min(y,v[0]),Math.max(y,v[0])]); y=v[0]; } } }
+  cols.forEach((c,i)=>{ c.s=c.x-7; }); return cols;
 }
-// začátky listů v mm: n listů délky page s přesahem ov pokryje total a šev prochází co nejméně kartami
-function seams(total, page, ov, n, cards, soft){
-  const N=Math.floor(total), step=page-ov;
-  const cost=new Array(N+1).fill(0), hits=new Array(N+1).fill(0);
-  for (let x=0;x<=N;x++){ let near=4;
-    for (const [a,b] of cards){ if (a<x+0.8 && b>x-0.8) hits[x]++; else near=Math.min(near, Math.abs(x-a), Math.abs(x-b)); }
-    cost[x]=hits[x]*1000+(4-near)+(soft.some(([a,b])=>a<x&&b>x)?100:0); }
-  let prev=new Array(N+1).fill(Infinity); prev[0]=0; const from=[];
-  for (let i=1;i<n;i++){ const cur=new Array(N+1).fill(Infinity), fr=new Array(N+1).fill(-1);
-    for (let x=1;x<=N;x++) for (let y=Math.max(0,Math.ceil(x-step));y<=x-Math.floor(step*0.45);y++) if (prev[y]+cost[x]<cur[x]){ cur[x]=prev[y]+cost[x]; fr[x]=y; }
+function stripOf(cols,i,j){
+  const cs=cols.slice(i,j+1), iv=cs.flatMap(c=>c.iv).sort((a,b)=>a[0]-b[0]), soft=cs.flatMap(c=>c.soft), all=[...iv,...cs.flatMap(c=>c.ext)];
+  const top=Math.min(...all.map(v=>v[0]))-30, bot=Math.max(...all.map(v=>v[1]))+4;   // 30 = místo na název generace
+  iv.unshift([top,Math.min(...iv.map(v=>v[0]))+1]);
+  const mg=[]; for (const v of iv){ const l=mg[mg.length-1]; if (l&&v[0]<=l[1]) l[1]=Math.max(l[1],v[1]); else mg.push([...v]); }
+  return {i,j,x0:cols[i].s,x1:j<cols.length-1?cols[j+1].s:Math.max(...cs.map(c=>c.r))+3,top,bot,mg,soft};
+}
+function stripSheets(st,k,A,B){  // nejmenší počet listů pro pás; Infinity = nevejde se
+  if ((st.x1-st.x0)*k > (st.last?A:A-SHEET.glue)) return Infinity;
+  const full=B/k, step=(B-SHEET.glue)/k; let y=st.top, n=1;
+  while (st.bot-y>full){ let c=y+step; const h=st.mg.find(v=>v[0]<c&&v[1]>c); if (h) c=h[0]; if (c<=y+1) return Infinity; y=c; if (++n>40) return Infinity; }
+  return n;
+}
+function planAt(cols,strips,k,A,B,max){  // rozdělení sloupců do pásů s nejmenším počtem listů
+  const N=cols.length, best=[{n:0,w:0,l:[]}];
+  for (let j=1;j<=N;j++){ best[j]=null; for (let i=j-1;i>=0;i--){ if (!best[i]) continue; const st=strips[i][j-1], n=stripSheets(st,k,A,B); if ((st.x1-st.x0)*k>A) break; if (n===Infinity) continue;
+    const t=best[i].n+n; if (t>max) continue; const w=best[i].w+n*100+1; if (!best[j]||w<best[j].w) best[j]={n:t,w,l:[...best[i].l,[i,j-1,n]]}; } }
+  return best[N];
+}
+function stripSeams(st,n,k,B){  // švy v pásu: neřezat karty, nerozdělit manžele, listy zhruba stejně plné
+  if (n===1) return [st.top]; const full=B/k, step=(B-SHEET.glue)/k, d=2, M=Math.floor((st.bot-st.top)/d), avg=(st.bot-st.top)/n;
+  const cost=new Array(M+1).fill(Infinity);
+  for (let q=0;q<=M;q++){ const y=st.top+q*d; if (st.mg.some(v=>v[0]<y&&v[1]>y)) continue; let near=30; for (const v of st.mg) near=Math.min(near,Math.abs(y-v[0]),Math.abs(y-v[1])); cost[q]=(30-near)*.6+(st.soft.some(v=>v[0]<y&&v[1]>y)?400:0); }
+  let prev=new Array(M+1).fill(Infinity); prev[0]=0; const from=[];
+  for (let i=1;i<n;i++){ const cur=new Array(M+1).fill(Infinity), fr=new Array(M+1).fill(-1), S=Math.floor(step/d);
+    for (let x=1;x<=M;x++) if (cost[x]<Infinity) for (let y=Math.max(0,x-S);y<x;y++) if (prev[y]<Infinity){ const c=prev[y]+cost[x]+Math.pow(((x-y)*d-avg)/avg,2)*60; if (c<cur[x]){ cur[x]=c; fr[x]=y; } }
     prev=cur; from.push(fr); }
-  let end=-1; for (let x=0;x<=N;x++) if (total-x<=page+1e-6 && total-x>=page*0.2 && prev[x]<Infinity && (end<0||prev[x]<prev[end])) end=x;
-  if (end<0) return {at:Array.from({length:n},(_,i)=>i*step), crossed:0};
-  const at=[end]; for (let i=from.length-1;i>=0;i--) at.unshift(from[i][at[0]]);
-  return {at, crossed:at.slice(1).reduce((t,x)=>t+hits[x],0)};
+  let end=-1, bc=Infinity; for (let x=0;x<=M;x++) if (st.bot-st.top-x*d<=full && prev[x]<Infinity){ const c=prev[x]+Math.pow((st.bot-st.top-x*d-avg)/avg,2)*60; if (c<bc){ bc=c; end=x; } }
+  if (end<0){ const at=[st.top]; let y=st.top; while (st.bot-y>full){ let c=y+step; const h=st.mg.find(v=>v[0]<c&&v[1]>c); if (h) c=h[0]; at.push(y=c); } return at; }
+  const at=[end]; for (let i=from.length-1;i>=0;i--) at.unshift(from[i][at[0]]); return at.map(x=>st.top+x*d);
 }
-// rozložení s největšími kartami na nejvýš max listů
-function treeBest(max){
-  const all=[];
-  for (const orient of ['port','land']) for (let rows=1;rows<=6;rows++) for (let cols=1;cols<=12;cols++){
-    if (cols*rows>max) continue; const o={cols,rows:String(rows),orient}, L=treeSheetsPlan({...o,nocut:true});
-    all.push({o,mm:L.cardMm,n:L.cols*L.rows}); }
-  all.sort((a,b)=>b.mm-a.mm||a.n-b.n);
+function treeSheetsPlan(max, orient){
+  const cols=treeCols(), N=cols.length, strips=cols.map((_,i)=>cols.map((_,j)=>j<i?null:{...stripOf(cols,i,j),last:j===N-1}));
   let best=null;
-  for (const c of all.slice(0,8)){ const L=treeSheetsPlan(c.o), sc=L.cardMm-(L.crossed*8)-L.cols*L.rows*.05;
-    if (!best||sc>best.sc) best={sc,cols:L.cols,rows:String(L.rows),orient:c.o.orient}; }
+  for (const land of orient==='land'?[true]:orient==='port'?[false]:[false,true]){
+    const pw=land?297:210, ph=land?210:297, A=pw-2*SHEET.m, B=ph-2*SHEET.m, at=mm=>planAt(cols,strips,mm/CW,A,B,max);
+    let mm=0; for (let q=130;q>=8;q-=1) if (at(q)){ mm=q; break; } if (!mm) continue;
+    for (let q=mm+.9;q>mm;q-=.1) if (at(q)){ mm=q; break; }
+    const pl=at(mm); if (!best||mm>best.cardMm+.4||(Math.abs(mm-best.cardMm)<=.4&&pl.n<best.n)) best={land,pw,ph,A,B,cardMm:mm,k:mm/CW,n:pl.n,pl};
+  }
+  if (!best) return null; let no=0;
+  best.strips=best.pl.l.map(([i,j,n])=>{ const st=strips[i][j], ys=stripSeams(st,n,best.k,best.B); return {...st,ys,first:no+1,n:(no+=ys.length,ys.length)}; }); best.n=no;
+  const X0=best.strips[0].x0, X1=Math.max(...best.strips.map(q=>q.x1)), Y0=Math.min(...best.strips.map(q=>q.top)), Y1=Math.max(...best.strips.map(q=>q.bot));
+  Object.assign(best,{X0,X1,Y0,Y1,wcm:(X1-X0)*best.k/10,hcm:(Y1-Y0)*best.k/10,split:best.strips.reduce((t,q)=>t+q.ys.slice(1).filter(y=>q.soft.some(v=>v[0]<y&&v[1]>y)).length,0)});
   return best;
 }
-function treePrintInner(photos){
+function treePrintInner(photos, box){
+  const inB=(x,y,w,h)=>!box||(x<box.x1&&x+w>box.x0&&y<box.y1&&y+h>box.y0);
   let h=`<svg width="${LAY.W}" height="${LAY.H}" style="position:absolute;left:0;top:0">${LAY.paths.map(p=>`<path d="${p.d}" fill="none" stroke="${p.dash?'#9F988A':'#9AA5A0'}" stroke-width="2" ${p.dash?'stroke-dasharray="5 4"':''}/>`).join('')}</svg>`;
-  h+=LAY.labels.map(l=>`<div class="collabel" style="left:${l.x}px;top:22px">${esc(l.t)}</div>`).join('');
+  h+=(box?LAY.labels.filter(l=>l.x>=box.x0-1&&l.x<box.x1&&box.lab!=null):LAY.labels).map(l=>`<div class="collabel" style="left:${l.x}px;top:${box?box.lab:22}px">${esc(l.t)}</div>`).join('');
   const wd = LAY.ring && photos && wedPhoto(...S.root.filter(ex).slice(0,2));
   if (wd && WPH[wd.id]) h+=`<div class="wph onj" style="left:${LAY.ring.x+22-28}px;top:${LAY.ring.y+13-28}px;background-image:url(${WPH[wd.id]})"></div>`;
   else if (LAY.ring) h+=`<div class="ring" style="left:${LAY.ring.x}px;top:${LAY.ring.y}px">${rootDiv()?'⚮':'∞'}</div>`;
   const small = photos ? LAY.weds.map(c=>{ const w=wedPhoto(c.a,c.b); return w&&WPH[w.id] ? `<div class="wph onj sm" style="left:${c.x-17}px;top:${c.y-17}px;background-image:url(${WPH[w.id]})"></div>` : ''; }).join('') : '';
-  for (const n of LAY.nodes){ const p=P()[n.id], dead=!living(n.id), ph=photos?phUrl(n.id):'';
+  for (const n of LAY.nodes){ if (!inB(n.x,n.y,CW,CH)) continue; const p=P()[n.id], dead=!living(n.id), ph=photos?phUrl(n.id):'';
     const av = ph ? `background-image:url(${ph})` : `background:${dead?'var(--dead)':'var(--gl)'};color:${dead?'#5E6863':'#2D6A55'}`;
-    h+=`<div data-id="${n.id}" class="card ${n.partner?'partner':''} ${n.dup?'dup':''}" style="left:${n.x}px;top:${n.y}px"><span class="av" style="${av}">${ph?'':esc(initials(p.n))}</span><span class="nm"><b>${esc(p.n)}</b><span>${n.dup?'↑ stejná osoba jako výše':esc(sub(n.id))}</span></span>${!n.dup&&petsOf(n.id).length?`<span class="petbadge">${petIcons(n.id)}</span>`:''}</div>`; }
+    h+=`<div data-id="${n.id}" class="card ${n.partner?'partner':''} ${n.dup?'dup':''}" style="left:${n.x}px;top:${n.y}px">${box&&!ph?'':`<span class="av" style="${av}">${ph?'':esc(initials(p.n))}</span>`}<span class="nm"><b>${esc(p.n)}</b><span>${n.dup?(box?'je i jinde ve stromu':'↑ stejná osoba jako výše'):esc(box?sub(n.id).replace(/ · \*/,' *').replace(/\* /,'*').replace('pravděpodobně ',''):sub(n.id))}</span></span>${!n.dup&&petsOf(n.id).length?`<span class="petbadge">${petIcons(n.id)}</span>`:''}</div>`; }
   return h+small;
 }
 function buildTreeSheets(o){
-  const L=treeSheetsPlan(o), inner=treePrintInner(o.photos), s=L.k*MM; let rowsHtml='';
-  for (let r=0;r<L.rows;r++){ let row='';
-    for (let c=0;c<L.cols;c++){
-      const n=r*L.cols+c+1, tot=L.cols*L.rows;
-      const x0=L.xs[c], y0=L.ys[r], vw=c<L.cols-1?L.xs[c+1]+.8-x0:Math.min(L.A,L.totW-x0), vh=r<L.rows-1?L.ys[r+1]+.8-y0:Math.min(L.B,L.totH-y0);
-      const left=L.ox-x0, top=L.oy-y0, sx=c<L.cols-1?L.xs[c+1]-x0:0, sy=r<L.rows-1?L.ys[r+1]-y0:0;
-      let marks='';
-      if (c>0) marks+=`<div class="cut" style="left:${L.m}mm;top:0;height:${L.ph}mm;border-left-width:.3mm"></div><div class="lab" style="left:${L.m+1}mm;top:${L.ph-5.5}mm">✂ odstřihnout okraj a přiložit na list ${n-1}</div>`;
-      if (c<L.cols-1) marks+=`<div class="cut" style="left:${L.m+sx}mm;top:0;height:${L.m}mm;border-left-width:.3mm"></div><div class="cut" style="left:${L.m+sx}mm;top:${L.ph-L.m}mm;height:${L.m}mm;border-left-width:.3mm"></div><div class="lab" style="left:${L.m+sx-38}mm;top:1.5mm">sem přijde list ${n+1} →</div>`;
-      if (r>0) marks+=`<div class="cut" style="top:${L.m}mm;left:0;width:${L.pw}mm;border-top-width:.3mm"></div>`;
-      if (r<L.rows-1) marks+=`<div class="cut" style="top:${L.m+sy}mm;left:0;width:${L.m}mm;border-top-width:.3mm"></div><div class="cut" style="top:${L.m+sy}mm;left:${L.pw-L.m}mm;width:${L.m}mm;border-top-width:.3mm"></div>`;
-      row+=`<div class="tp ${L.land?'':'port'}">
-        ${n===1&&o.title?`<div class="ttl">${esc(o.title)}</div>`:''}
-        <div class="vp" style="left:${L.m}mm;top:${L.m}mm;width:${vw}mm;height:${vh}mm"><div class="in" style="left:${left}mm;top:${top}mm;width:${LAY.W}px;height:${LAY.H}px;transform:scale(${s})">${inner}</div></div>
-        ${marks}<div class="lab" style="right:${L.m}mm;bottom:1.5mm">List ${n} z ${tot}${L.rows>1?` · řada ${r+1}, sloupec ${c+1}`:''}</div></div>`;
-    }
-    rowsHtml+=`<div class="prrow">${row}</div>`;
-  }
-  return {html:rowsHtml, L};
+  const L=treeSheetsPlan(+o.maxn||12,o.orient), k=L.k, sc=k*MM, G=SHEET.glue, m=SHEET.m; let html='', no=0;
+  // značky na svislých švech: stejné písmeno na obou stranách musí lícovat
+  const marks=[]; const AZ='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  L.strips.forEach((st,i)=>{ const nx=L.strips[i+1]; if (!nx) return; const a=Math.max(st.top,nx.top)+34, b=Math.min(st.bot,nx.bot);
+    const busy=[...st.mg.slice(1),...nx.mg.slice(1)], seams=[...st.ys,...nx.ys], hor=LAY.paths.flatMap(p=>[...p.d.matchAll(/M(-?[\d.]+) (-?[\d.]+)H(-?[\d.]+)/g)].filter(q=>Math.min(q[1],q[3])<=nx.x0+10&&Math.max(q[1],q[3])>=nx.x0-10).map(q=>+q[2]));
+    const every=Math.max(180,(L.B/k)*.55); let next=a;
+    for (let y=a;y<b;y+=4) if (y>=next && !seams.some(v=>Math.abs(v-y)<16) && !hor.some(v=>Math.abs(v-y)<14)){ marks.push({x:nx.x0,y,t:AZ[marks.length%26]+(marks.length>25?'2':''),s:i}); next=y+every; } });
+  L.strips.forEach((st,i)=>{ st.ys.forEach((y0,r)=>{ no++; const lastR=r===st.ys.length-1, lastS=i===L.strips.length-1, y1=lastR?st.bot:st.ys[r+1], vw=(st.x1-st.x0)*k, vh=(y1-y0)*k;
+    const inner=treePrintInner(o.photos,{x0:st.x0,x1:st.x1,y0,y1,lab:r===0?st.top+7:null});
+    let mk=''; const tick=(l,t,w,h,c)=>`<div class="cut" style="left:${l}mm;top:${t}mm;${w?`width:${w}mm;border-top-width:.3mm`:`height:${h}mm;border-left-width:.3mm`}"></div>`;
+    if (i>0) mk+=tick(m,0,0,L.ph)+`<div class="lab" style="left:${m+1}mm;bottom:1.2mm">✂ levý okraj odstřihnout</div>`;
+    if (r>0) mk+=tick(0,m,L.pw,0)+`<div class="lab" style="left:${m+45}mm;top:1.2mm">✂ horní okraj odstřihnout a list nalepit na spodní okraj listu ${no-1}</div>`;
+    if (!lastR) mk+=tick(0,m+vh,m,0)+tick(L.pw-m,m+vh,m,0)+`<div class="lab" style="left:${m+45}mm;top:${Math.min(L.ph-4.4,m+vh+.8)}mm">sem nalepit list ${no+1} ↓</div>`;
+    if (!lastS) mk+=tick(m+vw,0,0,m)+tick(m+vw,L.ph-m,0,m);
+    for (const q of marks) if (q.y>=y0&&q.y<y1){ const t=m+(q.y-y0)*k; if (q.s===i) mk+=`<div class="mk" style="left:${m+vw-5}mm;top:${t}mm;text-align:right">${q.t}</div>`; if (q.s===i-1) mk+=`<div class="mk" style="left:${m}mm;top:${t}mm">${q.t}</div>`; }
+    html+=`<div class="tp ${L.land?'':'port'}">${no===1&&o.title&&L.n>1?`<div class="ttl">${esc(o.title)}</div>`:''}
+      <div class="vp" style="left:${m}mm;top:${m}mm;width:${vw}mm;height:${vh}mm"><div class="in" style="left:${-st.x0*k}mm;top:${-y0*k}mm;width:${LAY.W}px;height:${LAY.H}px;transform:scale(${sc})">${inner}</div></div>
+      ${mk}<div class="lab" style="right:${m}mm;bottom:1.2mm">${L.n>1?`List ${no} z ${L.n}`:''}</div></div>`; }); });
+  return {html:(L.n>1?guideSheet(L,o):'')+html, L};
+}
+// první strana: plánek, jak listy slepit
+function planSvg(L,w,h){
+  const W=L.X1-L.X0, H=L.Y1-L.Y0, f=Math.min(w/W,h/H); let g='', no=0;
+  g+=LAY.nodes.map(n=>`<rect x="${(n.x-L.X0)*f}" y="${(n.y-L.Y0)*f}" width="${CW*f}" height="${CH*f}" rx="${6*f}" fill="none" stroke="#999" stroke-width=".25"/>`).join('');
+  L.strips.forEach((st,i)=>st.ys.forEach((y,r)=>{ no++; const y1=r<st.ys.length-1?st.ys[r+1]:st.bot, X=(st.x0-L.X0)*f, Y=(y-L.Y0)*f, ww=(st.x1-st.x0)*f, hh=(y1-y)*f, R=Math.min(6,ww*.2,hh*.3);
+    g+=`<rect x="${X}" y="${Y}" width="${ww}" height="${hh}" fill="none" stroke="#111" stroke-width=".5"/><circle cx="${X+ww/2}" cy="${Y+hh/2}" r="${R}" fill="#fff" stroke="#111" stroke-width=".4"/><text x="${X+ww/2}" y="${Y+hh/2+R*.38}" text-anchor="middle" font-size="${R*1.1}" font-family="Georgia,serif" font-weight="600" fill="#111">${no}</text>`; }));
+  return `<svg viewBox="-1 -1 ${W*f+2} ${H*f+2}" style="width:${W*f+2}mm;max-width:100%;display:block;margin:0 auto">${g}</svg>`;
+}
+function guideSheet(L,o){
+  const cols=L.strips.map((st,i)=>`${i+1}. sloupec: ${st.n===1?`list ${st.first}`:`listy ${st.first}–${st.first+st.n-1}`}`).join(' · ');
+  return `<div class="tp ${L.land?'':'port'} guide"><div class="gd"><h2>${esc(o.title||'Rodokmen')}</h2><p class="c">Jak slepit ${plur(L.n,'list','listy','listů')} dohromady</p>
+    ${planSvg(L,L.pw-34,L.ph-(L.land?92:105))}
+    <ol><li><b>Sloupce:</b> u každého sloupce odstřihněte u spodního listu horní okraj a nalepte ho na spodní okraj listu nad ním. ${cols}.</li>
+    <li><b>Spojení sloupců:</b> u druhého a dalších sloupců odstřihněte levý okraj a nalepte ho na pravý okraj předchozího sloupce. Čáry a stejná písmena (A–A, B–B…) musí navazovat.</li>
+    <li>Sloupce nejsou stejně vysoké, to je v pořádku. Přečnívající bílý papír odstřihněte.</li></ol></div></div>`;
 }
 function plainText(t){ return (t||'').replace(/@\[([^\]]+)\]\(([\w-]+)\)/g,'$1'); }
 // rod Šperlichů do knihy nepatří, ani když je ve stromu zrovna rozbalený
 function noSper(fn){ const s=S.sper, root=S.root; S.sper=false; if (root.some(isSper)) S.root=DEFAULT_ROOT.slice(); try { return fn(); } finally { S.sper=s; S.root=root; } }
 // totéž pro tisky a exporty stromu: strom se na chvíli rozloží bez Šperlichů
 // (pro tisk mají sloupce menší mezery, takže karty vyjdou větší)
-function noSperTree(fn){ return noSper(()=>{ const lay=LAY, col=COL; try { COL=226; layout(); return fn(); } finally { LAY=lay; COL=col; } }); }
+function noSperTree(fn){ return noSper(()=>{ const lay=LAY, col=COL; try { COL=226; TIGHT=true; layout(); return fn(); } finally { LAY=lay; COL=col; TIGHT=false; } }); }
 function bookPeople(o){
   const all=Object.keys(P()).filter(k=>!isSper(k) && P()[k].line!==SPER && !P()[k].pending);
   return all.filter(k=>{ const p=P()[k];
@@ -1663,6 +1734,12 @@ async function buildBook(o){
   const cover=wd ? await docImg(wd.id,null) : null;
   return noSper(()=>bookHtml(o,docImgs,cover));
 }
+// ozdoby kreslené čarou: dobře vypadají i na černobílé tiskárně
+const ORN=(()=>{ const half='<path d="M52 7H94M52 8.4H86"/><path d="M50 7.6c3-5 9.5-6 12-2.6 2 2.9-1.4 5.8-3.6 4.2-1.6-1.2-.6-3.3.9-2.9"/><path d="M50 7.6c3 5 8 5.6 10.6 4.4"/><path d="M69 5.4c2-2.6 5.4-3 7.6-1.6-1.6 2.3-4.8 3-7.6 1.6z" fill="currentColor"/><path d="M71 10c1.8 2 4.6 2.4 6.6 1.4-1.4-1.9-4.2-2.6-6.6-1.4z" fill="currentColor"/><circle cx="96.4" cy="7" r=".9" fill="currentColor"/>';
+  return `<svg viewBox="0 0 98 15" fill="none" stroke="currentColor" stroke-width=".55" stroke-linecap="round"><path d="M49 3.2l2.6 4.4L49 12l-2.6-4.4z" fill="currentColor"/>${half}<g transform="matrix(-1 0 0 1 98 0)">${half}</g></svg>`; })();
+const ORN2='<svg viewBox="0 0 60 8" fill="none" stroke="currentColor" stroke-width=".5" stroke-linecap="round"><path d="M30 1.6l1.7 2.4L30 6.4 28.3 4z" fill="currentColor"/><path d="M33 4c2-3 5.6-3 6.4-.8.5 1.6-1.6 2.6-2.4 1.3M40 4H58M27 4c-2-3-5.6-3-6.4-.8-.5 1.6 1.6 2.6 2.4 1.3M20 4H2"/></svg>';
+const FRAME=no=>{ const c='<path d="M0 26V7C0 3 3 0 7 0H26"/><path d="M2 26V9.5C2 5 5 2 9.5 2H26"/><path d="M2.4 16c3.4-.4 4.8 2 3.6 3.6-1 1.3-2.9.5-2.6-.9M16 2.4c-.4 3.4 2 4.8 3.6 3.6 1.3-1 .5-2.9-.9-2.6"/><path d="M3.4 3.4c2.6-.2 4.3 1.3 4.4 3.9-2.6.2-4.3-1.3-4.4-3.9z" fill="currentColor"/>', x0=8,y0=8,x1=202,y1=288;
+  return `<svg class="fr" viewBox="0 0 210 296" fill="none" stroke="currentColor" stroke-width=".3" stroke-linecap="round">${[[1,1,x0,y0],[-1,1,x1,y0],[1,-1,x0,y1],[-1,-1,x1,y1]].map(([a,b,x,y])=>`<g transform="matrix(${a} 0 0 ${b} ${x} ${y})">${c}</g>`).join('')}<path d="M34 8H176M34 10H176M8 34V262M10 34V262M202 34V262M200 34V262${no?'M34 288H93M34 286H93M117 288H176M117 286H176':'M34 288H176M34 286H176'}"/>${no?'<path d="M96.5 287c-1-1.6-2.6-1.6-3.5 0 .9 1.6 2.5 1.6 3.5 0zM113.500 287c1-1.6 2.6-1.6 3.5 0-.9 1.6-2.5 1.6-3.5 0z" fill="currentColor"/>':''}</svg>`; };
 function bookHtml(o,docImgs,cover){
   const ks=bookPeople(o), byr=k=>{ const y=+yr(P()[k].b); return y||9999; };
   const groups={};
@@ -1689,7 +1766,7 @@ function bookHtml(o,docImgs,cover){
     const docs=o.docs?docsOf(k).filter(d=>docImgs[d.id]):[];
     let h=`<article id="o-${k}" class="${(p.facts||[]).join('').length+mem.map(m=>m.text).join('').length>2500||docs.length?'long':''}"><div class="hd">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div><h3>${esc(p.n)}</h3>${life?`<div class="life">${life}</div>`:''}</div></div>
       ${relHtml(k)}`;
-    if (p.story) h+=`<h4>Příběh</h4><p style="margin:0">${esc(p.story)}</p>`;
+    if (p.story) h+=`<h4>Příběh</h4><p class="bstory" style="margin:0">${esc(p.story)}</p>`;
     const fs=bookFacts(p,o.prepis?docs:[]); if (fs.length) h+=`<h4>${p.c==='o'?'Co víme z matrik':'Co víme'}</h4><ul>${fs.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
     if (petsOf(k).length) h+=`<h4>Mazlíčci</h4><ul>${petsOf(k).map(x=>`<li>${PETK[x.k]||'🐾'} ${esc(x.n)}${petLife(x)?' ('+esc(petLife(x))+')':''}</li>`).join('')}</ul>`;
     if (mem.length) h+=`<h4>Vzpomínky rodiny</h4>${mem.map(m=>`<div class="mem">${esc(plainText(m.text))}<small>— ${esc(P()[m.who]?P()[m.who].n:'?')}, ${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div>`).join('')}`;
@@ -1699,13 +1776,13 @@ function bookHtml(o,docImgs,cover){
       h+=`<figure><img id="od-${d.id}" src="${docImgs[d.id]}" alt=""><figcaption>${esc(d.title||'Dokument')}${(d.p||[]).length>1?` · týká se: ${names(d.p)}`:''}</figcaption>${o.prepis&&d.text?`<div class="prepis">${esc(d.text)}</div>`:''}${zletNote(d)?`<div class="prepis">💡 ${zletNote(d)}</div>`:''}</figure>`; } }
     return h+'</article>'; };
   const today=new Date().toLocaleDateString('cs-CZ',{day:'numeric',month:'long',year:'numeric'});
-  const orn='<div class="orn">❦</div>';
+  const orn=`<div class="orn">${ORN}</div>`;
   const cnt=n=>plur(n,'osoba','osoby','osob');
   const span=l=>{ const y=l.map(k=>+yr(P()[k].b)).filter(Boolean); const a=Math.min(...y), z=Math.max(...y); return y.length>1&&a<z?` · narozeni ${a}–${z}`:''; };
   return `<div class="book ${o.size==='norm'?'':'big'}"><div class="cover">${orn}<h1>${esc(o.btitle||'Naše rodina')}</h1><p class="sub">Kniha příběhů, zápisů z matrik a vzpomínek</p>${cover?`<img src="${cover}" alt="">`:''}${orn}<p>${cnt(ks.length)} · stav k ${today}</p></div>
     <div class="toc"><h2>Obsah</h2>${orn}${o.lines?'<p style="text-align:center;margin:0"><b>Přímé linie</b> – zjednodušený rodokmen najdete hned za obsahem, <b>slovníček</b> starých výrazů na konci knihy.</p>':''}${chs.map(c=>`<h3>${esc(c.g)}</h3><ul>${c.ks.map(k=>`<li data-k="${k}"><em>${esc(P()[k].n)}${yr(P()[k].b)?` <small>*${/^asi/i.test(P()[k].b)?'asi ':''}${yr(P()[k].b)}</small>`:''}</em><i></i><span class="no">888</span></li>`).join('')}</ul>`).join('')}</div>
-    ${o.lines?(()=>{ const roots=S.root.filter(ex), LS=directLines(roots); return LS.length?`<div class="lines"><h2 class="ch" style="break-before:auto;page-break-before:auto">Přímé linie – zjednodušený rodokmen</h2><p>Každý rod začíná nahoře nejstarším známým předkem a pokračuje dolů, vždy k jeho dítěti. Zeleně jsou orámovaní ti, kdo rod přivedli do naší rodiny.</p>${LS.map(L=>lineHtml(L,o.photos,roots.length>1)).join('')}</div>`:''; })():''}
-    ${chs.map(c=>`<div class="chead"><h2 class="ch">${esc(c.g)}</h2><p>${cnt(c.ks.length)}${span(c.ks)}</p>${orn}</div>${c.ks.map(art).join('')}`).join('')}
+    ${o.lines?(()=>{ const roots=S.root.filter(ex), LS=directLines(roots); return LS.length?`<div class="lines"><h2 class="ch" style="break-before:auto;page-break-before:auto">Přímé linie – zjednodušený rodokmen</h2><p>Každý rod začíná nahoře nejstarším známým předkem a pokračuje dolů, vždy k jeho dítěti. Dvojitý rámeček mají ti, kdo rod přivedli do naší rodiny.</p>${LS.map(L=>lineHtml(L,o.photos,roots.length>1)).join('')}</div>`:''; })():''}
+    ${chs.map(c=>`<div class="chead"><h2 class="ch">${esc(c.g)}</h2><p>${cnt(c.ks.length)}${span(c.ks)}</p>${orn}</div>${c.ks.map(art).join(`<div class="hr">${ORN2}</div>`)}`).join('')}
     <div class="chead"><h2 class="ch">Slovníček</h2><p>Zkratky a staré výrazy z matrik</p>${orn}</div>
     <div class="glos">${[['*','narozen, narozena'],['†','zemřel, zemřela'],['∞','sňatek'],['roz.','rozená, příjmení za svobodna'],['(?)','zápis je špatně čitelný, čtení není jisté'],['[ ]','doplněno při přepisu, v matrice to není'],['asi','údaj je dopočítaný, například z věku při svatbě'],
       ['pololáník, půlláník','sedlák, který hospodařil na polovině lánu. Lán byl velký selský grunt, jeho výměra se lišila podle kraje.'],['tříčtvrtláník','sedlák na třech čtvrtinách lánu'],['čtvrtník, čtvrtláník','menší sedlák na čtvrtině lánu'],['chalupník','majitel chalupy s menším kusem pole'],['domkář, domkař','majitel domku, obvykle téměř bez polí'],['podruh','člověk bez vlastního domu, bydlel u někoho v podnájmu'],['nádeník','dělník najímaný a placený po dnech'],['výměnkář','starý hospodář, který už grunt předal a dožíval na výměnku'],['rychtář','představený vsi'],['kaplan, kooperátor','pomocný kněz ve farnosti'],['nezletilý, neplnoletý','do roku 1919 každý, komu ještě nebylo 24 let; ke svatbě potřeboval souhlas otce nebo poručníka'],['legitimován','nemanželské dítě uznané za manželské, když se rodiče vzali'],['tři křížky','podpis člověka, který neuměl psát'],['ZAO, MZA','Zemský archiv v Opavě a Moravský zemský archiv v Brně, kde jsou matriky uložené']].map(([w,t])=>`<p><b>${w}</b> – ${t}</p>`).join('')}</div></div>`;
@@ -1722,7 +1799,7 @@ function paginate(book){
   const lastAtom=()=>{ let e=body.lastElementChild; while (e&&e.__src&&e.lastElementChild) e=e.lastElementChild; return e; };
   // nová stránka; nadpisy, které by zůstaly samy dole, jdou s ní
   const turn=()=>{ const carry=[]; let e;
-    while ((e=lastAtom()) && e.matches('h2,h3,h4,.hd,.chead,.orn,.brel')){ carry.unshift(e); drop(e); }
+    while ((e=lastAtom()) && e.matches('h2,h3,h4,.hd,.chead,.orn,.brel,.hr')){ carry.unshift(e); drop(e); }
     if (!body.childElementCount){ carry.forEach(x=>host(x.__chain).appendChild(x)); carry.length=0; }
     addPage(); carry.forEach(x=>host(x.__chain).appendChild(x)); };
   const put=(n,chain)=>{
@@ -1735,7 +1812,7 @@ function paginate(book){
       fresh(); for (const l of lines){ const prev=part.textContent; part.textContent=prev?prev+'\n'+l:l;
         if (!fits()){ part.textContent=prev; if (!prev) drop(part); turn(); fresh(); part.textContent=l; } }
       return; }
-    const atom=n.matches('.hd,.brel,.mem,.lnc,li,p,img,figcaption,.chead,.orn,h1,h2,h3,h4,.cover,.ln,.kids,.arr') || !n.children.length;
+    const atom=n.matches('.hd,.brel,.mem,.lnc,li,p,img,figcaption,.chead,.orn,.hr,h1,h2,h3,h4,.cover,.ln,.kids,.arr') || !n.children.length;
     const keep=n.matches('article:not(.long)') || (im && body.offsetHeight+top>MAX);
     if (n.matches('.ln')){ const free=MAX-body.offsetHeight-12, z=free/h; if (z>=.78 && body.childElementCount || h>MAX && (body.childElementCount?(turn(),1):1)){ n.style.zoom=Math.min(1,(MAX-body.offsetHeight-12)/h); host(chain).appendChild(n); return; } }
     if ((atom||keep) && body.childElementCount && h<=MAX){ turn(); host(chain).appendChild(n); if (fits()) return; drop(n); }
@@ -1743,8 +1820,9 @@ function paginate(book){
     if (body.childElementCount) turn(); host(chain).appendChild(n);
   };
   addPage(); src.forEach(n=>put(n,[]));
+  book.querySelectorAll('.pgc').forEach(c=>{ for (const e of [c.firstElementChild,c.lastElementChild]) if (e&&e.matches('.hr')) e.remove(); });
   [...book.querySelectorAll('.pg')].filter(pg=>!pg.firstElementChild.childElementCount).forEach(pg=>pg.remove());
-  [...book.querySelectorAll('.pg')].forEach((pg,i)=>{ if (i) pg.insertAdjacentHTML('beforeend',`<div class="pgn">${i+1}</div>`); });
+  [...book.querySelectorAll('.pg')].forEach((pg,i)=>{ pg.insertAdjacentHTML('afterbegin',FRAME(i>0)); if (i) pg.insertAdjacentHTML('beforeend',`<div class="pgn">${i+1}</div>`); });
   // čísla stran do obsahu a k odkazům na dokumenty
   const pgs=[...book.querySelectorAll('.pg')], pageOf=k=>{ const e=book.querySelector('article#o-'+CSS.escape(k)); return e?pgs.indexOf(e.closest('.pg'))+1:0; };
   book.querySelectorAll('.toc li[data-k]').forEach(li=>{ const n=pageOf(li.dataset.k); li.querySelector('.no').textContent=n||''; });
@@ -1784,25 +1862,21 @@ async function ensureAllPhotos(ids){
 }
 function renderPrintAdmin(){
   const pane=document.getElementById('adpane');
-  const o=Object.assign({cols:6,rows:'1',orient:'port',photos:true,title:'Rodokmen naší rodiny',who:'story',mem:true,docs:true,prepis:true,bphotos:true,lines:true,btitle:'Naše rodina'},PRO);
+  const o=Object.assign({maxn:12,photos:true,title:'Rodokmen naší rodiny',who:'story',mem:true,docs:true,prepis:true,bphotos:true,lines:true,btitle:'Naše rodina'},PRO);
+  if (!['auto','port','land'].includes(o.orient)||o.cols){ o.orient='auto'; delete o.cols; delete o.rows; delete PRO.cols; delete PRO.rows; }
   Object.assign(PRO,o);
-  const L=noSperTree(()=>treeSheetsPlan(o)), rootNames=noSper(()=>S.root.filter(ex).map(k=>P()[k].n).join(' a '));
+  const L=noSperTree(()=>treeSheetsPlan(+o.maxn,o.orient)), opts=noSperTree(()=>[1,2,4,6,8,10,12,16,20,24,30].map(n=>[n,treeSheetsPlan(n,o.orient)])), plan=noSperTree(()=>L.n>1?planSvg(L,110,90):''), rootNames=noSper(()=>S.root.filter(ex).map(k=>P()[k].n).join(' a '));
   const bk=bookPeople(o);
   pane.innerHTML=`<div class="adcard"><h3 class="serif" style="margin-top:0">🌳 Rodokmen na zeď (slepený z listů A4)</h3>
-    <div class="meta">Vytiskne se strom tak, jak je teď nastavený v záložce <b>Strom</b> – od: <b>${esc(rootNames)}</b>. Jiný výřez nastavíte tlačítkem „Strom od této osoby“ u kohokoli. Listy mají 12 mm přesah na slepení.</div>
+    <div class="meta">Vytiskne se strom tak, jak je teď nastavený v záložce <b>Strom</b> – od: <b>${esc(rootNames)}</b>. Jiný výřez nastavíte tlačítkem „Strom od této osoby“ u kohokoli. Aplikace sama najde největší možné karty a spoje vede jen mezi nimi.</div>
     <div class="prset">
-      <label>Počet listů A4 vedle sebe<select data-po="cols">${[1,2,3,4,5,6,7,8,10,12].map(n=>`<option ${+o.cols===n?'selected':''}>${n}</option>`).join('')}</select></label>
-      <label>Řady listů nad sebou<select data-po="rows">${[['auto','podle potřeby (karty co největší)'],['1','jen 1 řada'],['2','2 řady'],['3','3 řady'],['4','4 řady'],['5','5 řad'],['6','6 řad']].map(([v,l])=>`<option value="${v}" ${String(o.rows)===v?'selected':''}>${l}</option>`).join('')}</select></label>
-      <label>Natočení listů<select data-po="orient"><option value="land" ${o.orient!=='port'?'selected':''}>na šířku</option><option value="port" ${o.orient==='port'?'selected':''}>na výšku</option></select></label>
+      <label>Kolik listů papíru chcete slepit?<select data-po="maxn">${opts.filter(([n,l],i)=>l&&(i===0||l.cardMm>opts[i-1][1].cardMm+.5||+o.maxn===n)).map(([n,l])=>`<option value="${n}" ${+o.maxn===n?'selected':''}>${plur(l.n,'list','listy','listů')} – karta ${(l.cardMm/10).toFixed(1).replace('.',',')} cm</option>`).join('')}</select></label>
+      <label>Natočení listů<select data-po="orient"><option value="auto" ${o.orient==='auto'?'selected':''}>vybrat automaticky</option><option value="port" ${o.orient==='port'?'selected':''}>na výšku</option><option value="land" ${o.orient==='land'?'selected':''}>na šířku</option></select></label>
       <label>Nadpis na prvním listu<input type="text" data-po="title" value="${esc(o.title)}"></label>
       <label class="ck"><input type="checkbox" data-po="photos" ${o.photos?'checked':''}> fotky na kartách</label>
     </div>
-    <div class="note" style="margin:6px 0;background:#E2EEE8;color:#1F4D3D;display:flex;gap:8px;align-items:center;flex-wrap:wrap">Nejvíc listů papíru:
-      <select data-po="maxn" style="height:34px;border-radius:8px">${[4,6,8,10,12,16,20,24].map(n=>`<option ${+(o.maxn||12)===n?'selected':''}>${n}</option>`).join('')}</select>
-      <button type="button" class="btn pri" id="prmax">🔍 Co největší karty</button></div>
-    ${L.wanted>L.cols?`<div class="note" style="margin:6px 0">Strom je spíš vysoký než široký, takže na šířku stačí ${L.cols} ${L.cols<5?'listy':'listů'}. Chcete-li ho větší, přidejte řady listů nad sebou.</div>`:''}
-    <div class="note" style="margin:6px 0 12px">Vyjde <b>${plur(L.cols*L.rows,'list','listy','listů')}</b> (${L.cols} vedle sebe × ${L.rows} ${L.rows===1?'řada':'řady'}) · výsledná velikost asi <b>${Math.round((L.cols*L.A-(L.cols-1)*L.ov)/10+1.4)} × ${Math.round((L.rows*L.B-(L.rows-1)*L.ov)/10+1.4)} cm</b> · karta jednoho člověka bude široká asi <b>${(L.cardMm/10).toFixed(1)} cm</b>${L.cardMm<30?' – <b style="color:#9B2C2C">to je málo, písmo bude drobné; přidejte listy</b>':L.cardMm<40?' (písmo menší, ale čitelné)':' (dobře čitelné)'}.</div>
-    <div class="note" style="margin:6px 0 12px">${L.cols*L.rows<2?'':L.crossed?`✂️ Přes švy vychází ${L.crossed} ${L.crossed===1?'karta':L.crossed<5?'karty':'karet'}. Zkuste jiný počet listů nebo jejich natočení.`:'✂️ Listy se lepí v mezerách – žádná karta není přeříznutá.'}</div>
+    <div class="note" style="margin:6px 0 12px">Slepený strom bude mít asi <b>${Math.round(L.wcm)} × ${Math.round(L.hcm)} cm</b> z <b>${plur(L.n,'listu','listů','listů')}</b>, tisk ${L.land?'na šířku':'na výšku'}. ${L.n>1?'Žádná karta není přeříznutá. Navíc se vytiskne jedna strana s plánkem, jak listy slepit.':''}${L.cardMm<35?' <b style="color:#9B2C2C">Písmo bude drobné, přidejte listy.</b>':''}</div>
+    ${plan?`<div style="margin:0 0 12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px">${plan}</div>`:''}
     <button class="btn pri" id="prtree">Náhled a tisk rodokmenu</button></div>
     <div class="adcard"><h3 class="serif" style="margin-top:0">📖 Kniha příběhů</h3>
     <div class="meta">Všechno, co ve stromu na kartách vidět není: příběhy, co víme z matrik, vzpomínky rodiny, dokumenty se skeny a jejich přepisy. Rozdělené podle rodů, od nejstarších.</div>
@@ -1819,11 +1893,10 @@ function renderPrintAdmin(){
     <div class="note" style="margin:6px 0 12px">V knize bude <b>${plur(bk.length,'osoba','osoby','osob')}</b> (bez rodu Šperlichů). Tiskne se na A4 na výšku.</div>
     <button class="btn pri" id="prbook">Náhled a tisk knihy</button></div>`;
   pane.querySelectorAll('[data-po]').forEach(el=>el.addEventListener('change',()=>{ const k=el.dataset.po; PRO[k]=el.type==='checkbox'?el.checked:el.value; proSave(); renderPrintAdmin(); }));
-  pane.querySelector('#prmax').onclick=()=>{ const g=noSperTree(()=>treeBest(+(PRO.maxn||12))); if (!g) return; PRO.cols=g.cols; PRO.rows=g.rows; PRO.orient=g.orient; proSave(); renderPrintAdmin(); toast('Nastaveno na největší karty.'); };
   pane.querySelector('#prtree').onclick=async e=>{ const b=e.target; b.disabled=true; b.textContent='Připravuji…';
     try { if (PRO.photos) await ensureAllPhotos(noSperTree(()=>LAY.nodes.map(n=>n.id)));
       const r=noSperTree(()=>buildTreeSheets(PRO)); const pv=document.getElementById('printv'); pv.innerHTML=`<div class="prz">${r.html}</div>`;
-      await waitImages(pv); prOpen(`Rodokmen – ${r.L.cols*r.L.rows} listů A4`, `size:A4 ${r.L.land?'landscape':'portrait'};margin:0`, true, r.L.pw);
+      await waitImages(pv); prOpen(`Rodokmen – ${plur(r.L.n,'list','listy','listů')} A4${r.L.n>1?' + plánek':''}`, `size:A4 ${r.L.land?'landscape':'portrait'};margin:0`, true, r.L.pw);
     } finally { b.disabled=false; b.textContent='Náhled a tisk rodokmenu'; } };
   pane.querySelector('#prbook').onclick=async e=>{ const b=e.target; b.disabled=true; b.textContent='Připravuji…';
     try { const ks=bookPeople(PRO); if (PRO.bphotos) await ensureAllPhotos(ks);
@@ -1857,7 +1930,7 @@ function gedcom(){
 }
 async function exportTree(){
   await ensureAllPhotos(noSperTree(()=>LAY.nodes.map(n=>n.id)));
-  const r=noSperTree(()=>buildTreeSheets({cols:1,rows:'1',orient:LAY.W>LAY.H?'land':'port',photos:true,title:'Rodokmen naší rodiny'}));
+  const r=noSperTree(()=>buildTreeSheets({maxn:1,orient:'auto',photos:true,title:'Rodokmen naší rodiny'}));
   const pv=document.getElementById('printv'); pv.innerHTML=`<div class="prz">${r.html}</div>`;
   await waitImages(pv); prOpen('Celý rodokmen – uložte jako PDF', `size:A4 ${r.L.land?'landscape':'portrait'};margin:0`, true, r.L.pw);
 }

@@ -316,7 +316,7 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
 .book .toc li i{flex:1;border-bottom:1px dotted #B9B2A4}
 .book .toc li em{font-style:normal}.book .toc li small{color:#6B726E;font-size:.8em;white-space:nowrap}
 .book .toc li span{color:#1E2422;font-size:.95em}.book:not(.paged) .toc li i,.book:not(.paged) .toc li .no{display:none}
-.book .glos{font-size:.86em;line-height:1.45}.book .glos p{margin:0 0 1.6mm;break-inside:avoid;page-break-inside:avoid}.book .glos b{color:#2D6A55}
+.book .glos{font-size:.86em;line-height:1.45}.book .glos p{margin:0 0 1mm;break-inside:avoid;page-break-inside:avoid}.book .glos b{color:#2D6A55}
 .book .chead{break-before:page;page-break-before:always;break-after:avoid;page-break-after:avoid;margin:0 0 6mm;text-align:center}
 .book .shead h2{font-size:1.5em;font-weight:600;text-align:center;margin:0;color:#1F4D3D}.book .shead .hr{margin:2mm 0 4mm}.book .toc h4{margin:2.5mm 0 .5mm;font-size:1em;color:#1E2422}
 .book .chead p{margin:0;color:#6B726E;font-style:italic}
@@ -1786,7 +1786,17 @@ const BOOK_PARENTS_ONLY=[['pa1','zd1']];
 // kdo v knize nemá vlastní kartu (u svých dětí je ale jako rodič uvedený)
 const BOOK_NOCARD=['pa1'];
 const bookPartners=k=>partnersOf(k).filter(x=>ex(x)&&!BOOK_PARENTS_ONLY.some(q=>q.includes(k)&&q.includes(x)));
+// poznámky, které jen vyjmenovávají příbuzné, se u dnešní rodiny netisknou: rodiče, partner a děti jsou u každého v přehledu, nikdo tak není vynechaný
+const VAZBY=new Set('bratranec sestřenice bratr bratři sestra sestry sourozenec sourozenci syn synové dcera dcery dítě děti manžel manželka partner partnerka přítel přítelkyně otec matka strýc teta synovec neteř vnuk vnučka vnoučata děd děda dědeček babička pradědeček prababička švagr švagrová zeť snacha tchán tchyně sňatek'.split(' ')), VAZBY2=new Set('a i s se z ze roz rozená podle sdělení rodiny nejstarší nejmladší prostřední nevlastní společná druhý druhá první'.split(' '));
+const jenVazby=f=>{ const w=f.split(/[^0-9A-Za-zÀ-ž∞]+/).filter(Boolean), l=w.map(x=>x.toLowerCase()); return l.some(x=>VAZBY.has(x)) && w.every((x,i)=>VAZBY.has(l[i])||VAZBY2.has(l[i])||x[0]!==l[i][0]||/^[0-9∞]/.test(x)); };
+// oprava podle oddacího zápisu z 10. 2. 1908: Jan Rada je v něm nádeník
+const bookText={bu2:[['domkáře Jana Rady','nádeníka Jana Rady'],['Jana Rady, domkáře','Jana Rady, nádeníka']], bu7:[['domkář v Rozkoši','nádeník v Rozkoši'],['byl domkářem v Rozkoši','byl nádeníkem v Rozkoši']]};
+const datum=s=>(s||'').replace(/([0-9]{1,2})[.] ?([0-9]{1,2})[.] ?/g,'$1. $2. ').trim();
 const bookFix={
+  m3:l=>l.map(f=>f.replace(' (Celý přepis je u dokumentu se skenem.)','')),
+  bu5:l=>l.filter(f=>!/^Děd Antonína Burdy/.test(f)),
+  bu6:l=>l.map(f=>f.replace(/^Babička Antonína Burdy[.] /,'')),
+  s1:l=>l.map(f=>f.replace(/, mj[.] Štěpánky [(]1918[)]/,'')),
   zd1:l=>l.map(f=>f.replace(/Z manželství s Jaromírem Palouškem dcery .*$/,'Dcery Veronika (1989), Zuzana (1991) a Lucie (2011).')),
   ko1:l=>l.map(f=>f.replace(/^Druhý manžel Zdeny; otec Lucie/,'Manžel Zdeny, otec Lucie')),
   lu:l=>l.map(f=>f.replace(/^(Nevlastní sestra|Sestra) Zuzany a Veroniky.*$/,'Sestra Zuzany a Veroniky.'))};
@@ -1808,7 +1818,7 @@ function rodOrder(ks){
   return out;
 }
 // fotka, nebo sken dokumentu? Podle toho popisek a velikost v knize.
-const isFoto=d=>/fot/i.test(d.title||'')||(!docText(d)&&!/křest|křtu|svatb|sňat|oddac|oddav|úmrt|zemř|pohř|narozen[íi]([^a-z]|$)|matri|zápis|dopis|listin|sčít|dokument|rodn[ýé] /i.test(d.title||''));
+const isFoto=d=>/fot/i.test(d.title||'')||(!docText(d)&&(d.p||[]).length>0&&d.p.every(k=>ex(k)&&(P()[k].gen??0)<=0))||(!docText(d)&&!/křest|křtu|svatb|sňat|oddac|oddav|úmrt|zemř|pohř|narozen[íi]([^a-z]|$)|matri|zápis|dopis|listin|sčít|dokument|rodn[ýé] /i.test(d.title||''));
 function fotoCap(d,names){
   const t=(d.title||'').trim(), who=[(d.p||[]).some(ex)?names(d.p):'', esc(docAlso(d))].filter(Boolean).join(', ');
   if (!t||/^(fotka|foto|fotografie|obrázek)[ .]*$/i.test(t)) return who||'Fotka';
@@ -1827,7 +1837,8 @@ function bookHtml(o,docImgs,cover){
     const pl=parentsOf(k).filter(ex), ch=childrenOf(k).filter(ex);
     add(pl.length===1?(isF(pl[0])?'Matka':'Otec'):'Rodiče',pl);
     for (const x of bookPartners(k)){ const w=isF(x)?x:k, mu=w===x?k:x, F=isF(x);
-      const married=wedDate(k,x)||(P()[k].gen??0)>=1||(P()[w].maiden&&lastWord(P()[w].n)===female(lastWord(P()[mu].n)));
+      const prij=q=>lastWord(P()[q].n.replace(/,? (ml|st)[.]?$/,''));
+      const married=wedDate(k,x)||prij(w)===female(prij(mu))||[k,x].some(q=>(P()[q].gen??0)<=0&&bookPartners(q).length===1&&(P()[q].facts||[]).some(f=>/(^|[ .;])manžel(ka)? /i.test(f)))||(P()[k].gen??0)>=1||(P()[w].maiden&&lastWord(P()[w].n)===female(lastWord(P()[mu].n)));
       add(divDate(k,x)?(F?'Bývalá manželka':'Bývalý manžel'):married?(F?'Manželka':'Manžel'):(F?'Partnerka':'Partner'),[x]); }
     add(ch.length===1?'Dítě':'Děti',ch);
     for (const x of bookPartners(k)){ if (wedDate(k,x)) rows.push(['Sňatek',esc(wedDate(k,x))+' ('+names([x])+')']);
@@ -1835,20 +1846,22 @@ function bookHtml(o,docImgs,cover){
       if (divDate(k,x)) rows.push(['Rozvedeni',esc(divText(divDate(k,x)).trim())+' ('+names([x])+')']); }
     return rows.length?`<div class="brel">${rows.map(([l,v])=>`<b>${l}</b><span>${v}</span>`).join('')}</div>`:''; };
   const art=k=>{ const p=P()[k], ph=o.photos?phUrl(k):'';
-    const life=[p.maiden&&!p.maiden.startsWith('?')?'roz. '+esc(p.maiden):'', p.b||p.bp?'* '+[p.b,p.bp].filter(Boolean).map(esc).join(', '):'', p.d?'† '+[p.d,p.dp].filter(Boolean).map(esc).join(', '):'', p.occ?esc(p.occ):'', p.res&&living(k)?'bydliště: '+esc(p.res):'', k===AUTHOR?'autor rodokmenu v kooperaci s Claude Code':''].filter(Boolean).join(' · ');
+    const life=[p.maiden&&!p.maiden.startsWith('?')?'roz. '+esc(p.maiden):'', p.b||p.bp?'* '+[datum(p.b),p.bp].filter(Boolean).map(esc).join(', '):'', p.d?'† '+[datum(p.d),p.dp].filter(Boolean).map(esc).join(', '):'', p.occ?esc(p.occ):'', p.res&&living(k)?'bydliště: '+esc(p.res):'', k===AUTHOR?'autor rodokmenu v kooperaci s Claude Code':''].filter(Boolean).join(' · ');
     const mem=o.mem?D.memories.filter(m=>m.p===k):[];
     const docs=o.docs?docsOf(k).filter(d=>docImgs[d.id]):[];
     let h=`<article id="o-${k}" class="${(p.facts||[]).join('').length+mem.map(m=>m.text).join('').length>2500||docs.length?'long':''}"><div class="hd">${ph?`<span class="ph" style="background-image:url(${ph})"></span>`:''}<div><h3>${esc(p.n)}</h3>${life?`<div class="life">${life}</div>`:''}</div></div>
       ${relHtml(k)}`;
     if (p.story) h+=`<h4>Příběh</h4><p class="bstory" style="margin:0">${esc(p.story)}</p>`;
-    let fs=bookFacts(p,o.prepis?docs:[]); if (bookFix[k]) fs=bookFix[k](fs); if (fs.length) h+=`<h4>${p.c==='o'?'Co víme z matrik':'Co víme'}</h4><ul>${fs.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
+    let fs=bookFacts(p,o.prepis?docs:[]); if (bookFix[k]) fs=bookFix[k](fs); if ((p.gen??0)<=0) fs=fs.filter(f=>!jenVazby(f)); if (fs.length) h+=`<h4>${p.c==='o'?'Co víme z matrik':'Co víme'}</h4><ul>${fs.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
     if (petsOf(k).length) h+=`<h4>Mazlíčci</h4><ul>${petsOf(k).map(x=>`<li>${PETK[x.k]||'🐾'} ${esc(x.n)}${petLife(x)?' ('+esc(petLife(x))+')':''}</li>`).join('')}</ul>`;
     if (mem.length) h+=`<h4>Vzpomínky rodiny</h4>${mem.map(m=>`<div class="mem">${esc(plainText(m.text))}<small>— ${esc(P()[m.who]?P()[m.who].n:'?')}, ${new Date(m.t).toLocaleDateString('cs-CZ')}</small></div>`).join('')}`;
-    if (docs.length){ h+=`<h4>Dokumenty</h4>`; for (const d of docs){
-      if (shownDocs.has(d.id)){ h+=`<p class="seen">${isFoto(d)?'📷 '+fotoCap(d,names):'📄 '+esc(d.title||'Dokument')} – otištěno <span class="pgref" data-d="${d.id}">u této osoby: ${esc(P()[shownDocs.get(d.id)].n)}</span></p>`; continue; }
-      shownDocs.set(d.id,k);
-      h+=`<figure class="${isFoto(d)?'foto':''}"><img id="od-${d.id}" src="${docImgs[d.id]}" alt=""><figcaption>${isFoto(d)?fotoCap(d,names):esc(d.title||'Dokument')+((d.p||[]).length>1?` · týká se: ${names(d.p)}`:'')+(docAlso(d)?` · dále: ${esc(docAlso(d))}`:'')}</figcaption>${o.prepis&&docText(d)?`<div class="prepis">${esc(docText(d))}</div>`:''}${zletNote(d)?`<div class="prepis">💡 ${zletNote(d)}</div>`:''}</figure>`; } }
-    return h+'</article>'; };
+    if (docs.length){ // víc snímků téhož zápisu: přepis se tiskne jen u prvního a odkaz jen jednou
+      const sk=d=>(d.title||'')+'|'+(d.text||''), skup=d=>docText(d)?docs.filter(q=>sk(q)===sk(d)):[d], hlas=new Set();
+      h+=`<h4>${docs.every(isFoto)?'Fotky':docs.some(isFoto)?'Fotky a dokumenty':'Dokumenty'}</h4>`; for (const d of docs){
+      if (shownDocs.has(d.id)){ if (skup(d).length>1){ if (hlas.has(sk(d))) continue; hlas.add(sk(d)); } h+=`<p class="seen">${isFoto(d)?'📷 '+fotoCap(d,names):'📄 '+esc(d.title||'Dokument')} – otištěno <span class="pgref" data-d="${d.id}">u této osoby: ${esc(P()[shownDocs.get(d.id)].n)}</span></p>`; continue; }
+      shownDocs.set(d.id,k); const sg=skup(d), si=sg.findIndex(q=>q.id===d.id);
+      h+=`<figure class="${isFoto(d)?'foto':''}"><img id="od-${d.id}" src="${docImgs[d.id]}" alt=""><figcaption>${isFoto(d)?fotoCap(d,names):esc(d.title||'Dokument')+(sg.length>1?` (snímek ${si+1}/${sg.length})`:'')+((d.p||[]).length>1?` · týká se: ${names(d.p)}`:'')+(docAlso(d)?` · dále: ${esc(docAlso(d))}`:'')}</figcaption>${o.prepis&&docText(d)&&!si?`<div class="prepis">${esc(docText(d))}</div>`:''}${!si&&zletNote(d)?`<div class="prepis">💡 ${zletNote(d)}</div>`:''}</figure>`; } }
+    return (bookText[k]||[]).reduce((t,[a,b])=>t.split(a).join(b),h)+'</article>'; };
   const now=new Date(), today=`léta Páně ${now.getFullYear()}, dne ${now.toLocaleDateString('cs-CZ',{day:'numeric',month:'long'})}`;
   const orn=`<div class="orn">${ORN}</div>`;
   const cnt=n=>plur(n,'osoba','osoby','osob');
@@ -1896,7 +1909,7 @@ function paginate(book){
   const lastAtom=()=>{ let e=body.lastElementChild; while (e&&e.__src&&e.lastElementChild) e=e.lastElementChild; return e; };
   // nová stránka; nadpisy, které by zůstaly samy dole, jdou s ní
   const turn=()=>{ const carry=[]; let e;
-    while ((e=lastAtom()) && e.matches('h2,h3,h4,.hd,.chead,.shead,.orn,.brel,.hr')){ carry.unshift(e); drop(e); }
+    while ((e=lastAtom()) && e.matches('h2,h3,h4,.hd,.chead,.shead,.orn,.hr')){ carry.unshift(e); drop(e); }
     if (!body.childElementCount){ carry.forEach(x=>host(x.__chain).appendChild(x)); carry.length=0; }
     addPage(); carry.forEach(x=>{ if (x.matches('.chead')) x.style.marginTop=''; host(x.__chain).appendChild(x); }); };
   const put=(n,chain)=>{
@@ -1918,7 +1931,7 @@ function paginate(book){
     if (n.matches('p,li') && !n.children.length && splitText(n,chain)) return;
     const atom=n.matches('.hd,.brel,.mem,.lnc,li,p,img,figcaption,.chead,.shead,.orn,.hr,h1,h2,h3,h4,.cover,.ln,.kids,.arr') || !n.children.length;
     const keep=n.matches('article:not(.long)') && MAX-body.offsetHeight<35*mm || n.matches('.duo') || (im && body.offsetHeight+top>MAX);
-    if (n.matches('.ln')){ const free=MAX-body.offsetHeight-12, z=free/h; if (z>=.78 && body.childElementCount || h>MAX && (body.childElementCount?(turn(),1):1)){ n.style.zoom=Math.min(1,(MAX-body.offsetHeight-12)/h); host(chain).appendChild(n); return; } }
+    if (n.matches('.ln')){ const free=MAX-body.offsetHeight-12, z=free/h; if (z>=.78 && body.childElementCount || h>MAX && (body.childElementCount?(turn(),1):1)){ n.style.zoom=Math.min(1,(MAX-body.offsetHeight-48)/h); host(chain).appendChild(n); return; } }
     if ((atom||keep) && body.childElementCount && h<=MAX){ turn(); host(chain).appendChild(n); if (fits()) return; drop(n); }
     if (!atom){ const kids=[...n.children], t=n.cloneNode(false); const ch=[...chain,t];
       while (kids.length){ let i=0; // nevejde-li se obrázek, zkusí se dřív jiný, který se vejde

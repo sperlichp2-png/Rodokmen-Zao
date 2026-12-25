@@ -339,6 +339,7 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
 .book figure{margin:4mm 0;text-align:center}
 .book figure img{max-width:100%;max-height:135mm;display:block;margin:1.5mm auto 3mm;border:1.5mm solid #fff;outline:.35mm solid #6E5A1E;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid}
 .book figure.foto img{max-width:115mm;max-height:80mm}  /* fotky menší, skeny matrik zůstávají čitelné */
+.book .duo{display:flex;justify-content:center;align-items:flex-start;gap:8mm;margin:4mm 0}.book .duo figure{margin:0;flex:none}.book li.cont{display:block}.book.paged article{margin-bottom:0}
 .book figcaption{font-size:.85em;font-style:italic;color:#4A5450;margin-top:1.5mm}
 .book .prepis{text-align:left;white-space:pre-wrap;font-size:.86em;line-height:1.5;border-left:.4mm solid #777;padding:0 0 0 4mm;margin-top:3mm}
 .book .seen{font-size:.85em;color:#5E6863;margin:1mm 0}
@@ -1861,41 +1862,79 @@ function bookHtml(o,docImgs,cover){
       ['pololáník, půlláník','sedlák, který hospodařil na polovině lánu. Lán byl velký selský grunt, jeho výměra se lišila podle kraje.'],['tříčtvrtláník','sedlák na třech čtvrtinách lánu'],['čtvrtník, čtvrtláník','menší sedlák na čtvrtině lánu'],['chalupník','majitel chalupy s menším kusem pole'],['domkář, domkař','majitel domku, obvykle téměř bez polí'],['podruh','člověk bez vlastního domu, bydlel u někoho v podnájmu'],['nádeník','dělník najímaný a placený po dnech'],['výměnkář','starý hospodář, který už grunt předal a dožíval na výměnku'],['rychtář','představený vsi'],['kaplan, kooperátor','pomocný kněz ve farnosti'],['nezletilý, neplnoletý','do roku 1919 každý, komu ještě nebylo 24 let; ke svatbě potřeboval souhlas otce nebo poručníka'],['legitimován','nemanželské dítě uznané za manželské, když se rodiče vzali'],['tři křížky','podpis člověka, který neuměl psát'],['ZAO, MZA','Zemský archiv v Opavě a Moravský zemský archiv v Brně, kde jsou matriky uložené']].map(([w,t])=>`<p><b>${w}</b> – ${t}</p>`).join('')}</div></div>`;
 }
 // rozdělí knihu na skutečné stránky A4, aby náhled vypadal stejně jako tisk
+// dvě fotky téhož člověka vedle sebe, když se vejdou bez většího zmenšení
+function pairFotos(book){
+  for (const a of book.querySelectorAll('article')){
+    const f=[...a.querySelectorAll('figure.foto')].filter(x=>!x.querySelector('.prepis')&&x.querySelector('img').naturalWidth).map(el=>{ const i=el.querySelector('img'), r=i.naturalWidth/i.naturalHeight, h=Math.min(80,115/r,i.naturalHeight*25.4/96); return {el,i,h,w:h*r}; });
+    while (f.length>1){ const x=f.shift(), sum=y=>Math.max(45,x.w)+Math.max(45,y.w), y=f.filter(q=>sum(q)<=186).sort((p,q)=>sum(q)-sum(p))[0]; if (!y) continue;
+      f.splice(f.indexOf(y),1); const k=Math.min(1,167/sum(y)), duo=document.createElement('div'); duo.className='duo'; x.el.before(duo);
+      for (const q of [x,y]){ q.i.style.height=q.h*k+'mm'; q.el.style.width=Math.max(45,q.w)*k+'mm'; duo.appendChild(q.el); } } }
+}
 function paginate(book){
+  pairFotos(book);
   const src=[...book.children]; book.innerHTML=''; book.classList.add('paged');
   const probe=document.createElement('div'); probe.style.height='265mm'; book.appendChild(probe); const MAX=probe.offsetHeight; probe.remove();
   let body;
   const addPage=()=>{ const pg=document.createElement('div'); pg.className='pg'; body=document.createElement('div'); body.className='pgc'; pg.appendChild(body); book.appendChild(pg); };
   const host=chain=>{ let h=body; for (const t of chain){ let c=h.lastElementChild; if (!(c&&c.__src===t)){ c=t.cloneNode(false); c.__src=t; h.appendChild(c); } h=c; } return h; };
-  const fits=()=>body.offsetHeight<=MAX;
+  const fits=()=>body.offsetHeight<=MAX, mm=MAX/265, isPic=n=>n.matches('figure,.duo');
+  const room=(n,chain)=>{ host(chain).appendChild(n); const r=fits(); drop(n); return r; };
+  // obrázek, kterému chybí kousek místa, se o málo zmenší (fotka nejvýš o 15 %, sken o 10 %)
+  const squeeze=n=>{ const l=[...n.querySelectorAll('img')], big=Math.max(...l.map(i=>i.offsetHeight)), cp=n.querySelector('figcaption'), pre=n.querySelector('.prepis');
+    const over=pre?body.offsetHeight-n.offsetHeight+big+(cp?cp.offsetHeight:0)+92-MAX:body.offsetHeight-MAX+2, k=(big-over)/big;
+    if (over<=0 || k<(n.matches('.foto,.duo')?.85:.9)) return false;
+    const old=l.map(i=>i.style.height); l.forEach(i=>{ i.style.height=i.offsetHeight*k+'px'; }); if (pre) return false;
+    if (fits()) return true; l.forEach((i,j)=>{ i.style.height=old[j]; }); return false; };
+  // dlouhý odstavec se rozdělí mezi stránky, na každé zůstanou aspoň dva řádky
+  const splitText=(n,chain)=>{ const all=n.textContent, w=all.split(' '); if (w.length<24) return false;
+    host(chain).appendChild(n); const lh=parseFloat(getComputedStyle(n).lineHeight)||24; let a=0, b=w.length;
+    while (b-a>1){ const m=(a+b)>>1; n.textContent=w.slice(0,m).join(' '); if (fits()) a=m; else b=m; }
+    a=Math.min(a,w.length-12); n.textContent=w.slice(0,Math.max(a,0)).join(' ');
+    if (a<1 || n.offsetHeight<1.8*lh){ n.textContent=all; drop(n); return false; }
+    const r=n.cloneNode(false); r.className='cont'; r.textContent=w.slice(a).join(' '); put(r,chain); return true; };
   const drop=n=>{ let p=n.parentElement; n.remove(); while (p&&p!==body&&!p.childElementCount){ const up=p.parentElement; p.remove(); p=up; } };
   const lastAtom=()=>{ let e=body.lastElementChild; while (e&&e.__src&&e.lastElementChild) e=e.lastElementChild; return e; };
   // nová stránka; nadpisy, které by zůstaly samy dole, jdou s ní
   const turn=()=>{ const carry=[]; let e;
     while ((e=lastAtom()) && e.matches('h2,h3,h4,.hd,.chead,.shead,.orn,.brel,.hr')){ carry.unshift(e); drop(e); }
     if (!body.childElementCount){ carry.forEach(x=>host(x.__chain).appendChild(x)); carry.length=0; }
-    addPage(); carry.forEach(x=>host(x.__chain).appendChild(x)); };
+    addPage(); carry.forEach(x=>{ if (x.matches('.chead')) x.style.marginTop=''; host(x.__chain).appendChild(x); }); };
   const put=(n,chain)=>{
     n.__chain=chain;
-    if (n.matches('.toc,.lines,.chead,.cover') && body.childElementCount) addPage();
+    if (n.matches('.toc,.lines,.chead,.cover') && body.childElementCount){ // další rodina nebo rod pokračuje na stejné stránce, je-li na ní dost místa
+      if (!n.matches('.chead') || body.lastElementChild.matches('.toc,.lines,.cover') || MAX-body.offsetHeight<(n.matches('.shead')?85:120)*mm) addPage(); else n.style.marginTop='9mm'; }
     host(chain).appendChild(n); if (fits()) return;
+    if (isPic(n) && squeeze(n)) return;
     const h=n.offsetHeight, im=n.matches('figure')&&n.querySelector('img'), cp=im&&n.querySelector('figcaption'), top=im?im.offsetHeight+(cp?cp.offsetHeight:0)+90:0; drop(n);
+    // velký sken se nevejde: jeho přepis vyplní zbytek stránky a snímek následuje za ním
+    if (im && body.childElementCount && body.offsetHeight+top>MAX && MAX-body.offsetHeight>45*mm && n.querySelector('.prepis')){
+      const pr=[...n.querySelectorAll('.prepis')], l=document.createElement('p'); l.className='seen'; l.textContent='Přepis: '+(cp?cp.textContent.split(' · ')[0]:'')+' (snímek následuje za přepisem)';
+      pr.forEach(x=>x.remove()); put(l,chain); pr.forEach(x=>put(x,chain)); put(n,chain); return; }
     if (n.classList.contains('prepis')){ const lines=n.textContent.split('\n'); let part=null;
       const fresh=()=>{ part=n.cloneNode(false); part.__chain=chain; host(chain).appendChild(part); };
       fresh(); for (const l of lines){ const prev=part.textContent; part.textContent=prev?prev+'\n'+l:l;
         if (!fits()){ part.textContent=prev; if (!prev) drop(part); turn(); fresh(); part.textContent=l; } }
       return; }
+    if (n.matches('p,li') && !n.children.length && splitText(n,chain)) return;
     const atom=n.matches('.hd,.brel,.mem,.lnc,li,p,img,figcaption,.chead,.shead,.orn,.hr,h1,h2,h3,h4,.cover,.ln,.kids,.arr') || !n.children.length;
-    const keep=n.matches('article:not(.long)') || (im && body.offsetHeight+top>MAX);
+    const keep=n.matches('article:not(.long)') && MAX-body.offsetHeight<35*mm || n.matches('.duo') || (im && body.offsetHeight+top>MAX);
     if (n.matches('.ln')){ const free=MAX-body.offsetHeight-12, z=free/h; if (z>=.78 && body.childElementCount || h>MAX && (body.childElementCount?(turn(),1):1)){ n.style.zoom=Math.min(1,(MAX-body.offsetHeight-12)/h); host(chain).appendChild(n); return; } }
     if ((atom||keep) && body.childElementCount && h<=MAX){ turn(); host(chain).appendChild(n); if (fits()) return; drop(n); }
-    if (!atom){ const kids=[...n.children], t=n.cloneNode(false); kids.forEach(c=>put(c,[...chain,t])); return; }
+    if (!atom){ const kids=[...n.children], t=n.cloneNode(false); const ch=[...chain,t];
+      while (kids.length){ let i=0; // nevejde-li se obrázek, zkusí se dřív jiný, který se vejde
+        if (n.matches('article') && isPic(kids[0]) && !kids[0].querySelector('.prepis') && !room(kids[0],ch)) i=Math.max(0,kids.findIndex((c,j)=>j&&isPic(c)&&room(c,ch)));
+        put(kids.splice(i,1)[0],ch); }
+      return; }
     if (body.childElementCount) turn(); host(chain).appendChild(n);
   };
   addPage(); src.forEach(n=>put(n,[]));
   book.querySelectorAll('.pgc').forEach(c=>{ for (const e of [c.firstElementChild,c.lastElementChild]) if (e&&e.matches('.hr')) e.remove(); });
   [...book.querySelectorAll('.pg')].filter(pg=>!pg.firstElementChild.childElementCount).forEach(pg=>pg.remove());
   [...book.querySelectorAll('.pg')].forEach((pg,i)=>{ pg.insertAdjacentHTML('afterbegin',FRAME(i>0)); if (i) pg.insertAdjacentHTML('beforeend',`<div class="pgn">${i+1}</div>`); });
+  // zbylé místo na stránce využijí obrázky: jediný se zvětší až o polovinu, více jich nejvýš o čtvrtinu
+  for (const c of book.querySelectorAll('.pgc')){ const l=[...c.querySelectorAll('figure img')].filter(i=>!i.closest('.duo')); if (!l.length || MAX-c.offsetHeight<8*mm) continue;
+    const z=l.map(i=>[i.offsetWidth,i.offsetHeight]), size=s=>l.forEach((i,j)=>{ const f=i.closest('.foto'), k=Math.max(1,Math.min(s,(f?150:175)*mm/z[j][0],(f?120:190)*mm/z[j][1])); i.style.maxWidth=i.style.maxHeight='none'; i.style.height=z[j][1]*k+'px'; });
+    let s=l.length>1?1.25:1.5; size(s); while (s>1 && c.offsetHeight>MAX){ s=Math.max(1,s-.03); size(s); } }
   // čísla stran do obsahu a k odkazům na dokumenty
   const pgs=[...book.querySelectorAll('.pg')], pageOf=k=>{ const e=book.querySelector('article#o-'+CSS.escape(k)); return e?pgs.indexOf(e.closest('.pg'))+1:0; };
   book.querySelectorAll('.toc li[data-k]').forEach(li=>{ const n=pageOf(li.dataset.k); li.querySelector('.no').textContent=n||''; });

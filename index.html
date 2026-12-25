@@ -288,6 +288,8 @@ body.pr-prev #prbar{display:flex;position:fixed;left:0;right:0;top:0;z-index:81;
 .tp .in .card .nm span{font-size:12.5px;letter-spacing:-.015em;line-height:1.2;color:#222}
 .tp .in svg path{stroke:#444}.tp .in .collabel{color:#222;font-size:14px;white-space:nowrap;letter-spacing:.03em}
 .tp .in .ring{background:#fff!important;color:#111!important;border:1.4px solid #333}
+.tp .cut.edge{border-style:solid;border-color:#333}
+.tp .tspot{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3mm;text-align:center;box-sizing:border-box;padding:2mm 4mm;font:600 10mm/1.15 'Source Serif 4',Georgia,serif;color:#111}.tp .tspot svg{width:62%;max-width:110mm;height:auto;color:#333}
 .tp .mk{position:absolute;width:5mm;font:700 7pt/1 Georgia,serif;color:#555;margin-top:-1.2mm;padding:0 .6mm;box-sizing:border-box}
 .tp .gd{position:absolute;inset:14mm 17mm;font:11pt/1.45 'Source Serif 4',Georgia,serif;color:#111}
 .tp .gd h2{font-size:24pt;text-align:center;margin:0}.tp .gd .c{text-align:center;font-style:italic;margin:1mm 0 5mm}.tp .gd ol{margin:5mm 0 0;padding-left:6mm}.tp .gd li{margin:1mm 0}
@@ -620,7 +622,9 @@ const DEFAULT_ROOT = ['z1','b1'];
 const CFG = window.NR_CONFIG || {};
 const UIKEY = 'nase-rodina-ui', SIDKEY = 'nase-rodina-sid', PARENTKEY = 'nase-rodina-sid-rodic';
 const APP_URL = CFG.appUrl || (location.origin + location.pathname);
-const CW=184, CH=52, SLOT=62; let COL=256, TIGHT=false;  // pro tisk se sloupce zúží (COL) a větve přisunou k sobě (TIGHT)
+const CW=184, CH=52; let SLOT=62, QUANT=false, COL=256, TIGHT=false;  // QUANT = karty jen na řádcích mřížky (tisk na slepení)
+const qz = v => QUANT ? Math.round(v/SLOT-1e-6)*SLOT : v;
+  // pro tisk se sloupce zúží (COL) a větve přisunou k sobě (TIGHT)
 const DOT = {o:'#2D6A55', r:'#3F5A8F', n:'#C9A227', a:'#B4602D'};
 
 let S = {root: DEFAULT_ROOT.slice(), sel: null, tab: 'tree', qsel: null};
@@ -807,7 +811,7 @@ function layout(){
   }
   // --- těsné rozložení pro tisk: podstromy se zasunou do sebe, jak jen to jde bez překrytí ---
   const shiftT=(T,dy)=>{ T.y+=dy; T.items.forEach(i=>i.y+=dy); T.ls.forEach(l=>{ for (const q of ['pys','tys','ys']) if (l[q]) l[q]=l[q].map(v=>v+dy); for (const q of ['y','y1','y2']) if (l[q]!=null) l[q]+=dy; }); for (const c in T.con) T.con[c]=T.con[c].map(v=>v+dy); };
-  const joinT=(Ts,gap)=>{ const out={items:[],ls:[],con:{},ys:[]};
+  const joinT=(Ts,gap)=>{ const out={items:[],ls:[],con:{},ys:[]}; if (QUANT) gap=SLOT-CH;
     for (const T of Ts){ let dy=null; for (const c in T.con) if (out.con[c]) dy=Math.max(dy??-1e9, out.con[c][1]+gap-T.con[c][0]); if (dy!=null) shiftT(T,dy);
       out.items.push(...T.items); out.ls.push(...T.ls); out.ys.push(T.y); for (const c in T.con){ const a=out.con[c], b=T.con[c]; out.con[c]=a?[Math.min(a[0],b[0]),Math.max(a[1],b[1])]:[...b]; } }
     return out; };
@@ -817,7 +821,7 @@ function layout(){
     placed.add(k);
     const sibs=siblingsOf(k).filter(q=>!ancSet.has(q)&&!placed.has(q)&&!(R.length>1&&R.includes(k)&&R.includes(q))); sibs.forEach(q=>placed.add(q));
     const parts=partnersOf(k).filter(q=>!ancSet.has(q)&&!placed.has(q)&&!R.includes(q)); parts.forEach(q=>placed.add(q));
-    const J=joinT(parentsOf(k).map(q=>AT(q,d+1)),SLOT-CH), y=J.ys.length?J.ys.reduce((a,b)=>a+b)/J.ys.length:0, stack=[k,...sibs,...parts];
+    const J=joinT(parentsOf(k).map(q=>AT(q,d+1)),SLOT-CH), y=qz(J.ys.length?J.ys.reduce((a,b)=>a+b)/J.ys.length:0), stack=[k,...sibs,...parts];
     stack.forEach((q,i)=>J.items.push({id:q,d,y:y+i*SLOT,partner:i>sibs.length,of:k}));
     J.con[d]=[y,y+(stack.length-1)*SLOT+CH];
     if (J.ys.length){ const pys=J.ys.map(v=>v+CH/2), tys=[k,...sibs].map((q,i)=>y+i*SLOT+CH/2); J.ls.push({kind:'anc',d,pys,tys,hyp:P()[k].hf||P()[k].hm}); J.con['g'+d]=[Math.min(...pys,...tys)-CH/2,Math.max(...pys,...tys)+CH/2]; }
@@ -860,7 +864,7 @@ function layout(){
     const {sp,ks}=DK[k], J=joinT(ks.map(c=>DT(c,lvl+1)),12), x=X(0)+COL*lvl+20, sh=stackH(k), cy=J.ys;
     let y=cy.length?(cy[0]+cy[cy.length-1])/2-(sh-CH)/2:0;
     if (cy.length){ const near=cy.reduce((a,b)=>Math.abs(b-y)<Math.abs(a-y)?b:a); if (Math.abs(near-y)<SLOT*.9) y=near; }
-    J.items.push({id:k,x,y}); sp.forEach((q,i)=>{ J.items.push({id:q,x:x+16,y:y+SLOT*(i+1),partner:true}); J.ls.push({kind:'dsp',a:k,b:q,x:x+7,y1:y+CH,y2:y+SLOT*(i+1)+CH/2}); });
+    y=qz(y); J.items.push({id:k,x,y}); sp.forEach((q,i)=>{ J.items.push({id:q,x:x+16,y:y+SLOT*(i+1),partner:true}); J.ls.push({kind:'dsp',a:k,b:q,x:x+7,y1:y+CH,y2:y+SLOT*(i+1)+CH/2}); });
     J.con[lvl]=[y,y+sh];
     if (cy.length){ const ys=cy.map(v=>v+CH/2); J.ls.push({kind:'desc',x1:x+CW,y:y+CH/2,x2:X(0)+COL*(lvl+1)+20,ys}); J.con['g'+lvl]=[Math.min(y+CH/2,...ys)-CH/2,Math.max(y+CH/2,...ys)+CH/2]; }
     return {y,items:J.items,ls:J.ls,con:J.con};
@@ -868,12 +872,12 @@ function layout(){
   const rk = [...new Set(R.flatMap(k=>childrenOf(k)))].filter(c=>!ancSet.has(c)&&!placed.has(c))
     .sort((a,b)=>(yr(P()[a].b)||'9999').localeCompare(yr(P()[b].b)||'9999'));
   let mid;
-  if (R.length>1){ mid = (rootYs[0]+rootYs[rootYs.length-1])/2 + CH/2; lines.push({kind:'ring', x:X(0)+CW, y1:rootYs[0]+CH/2, y2:rootYs[rootYs.length-1]+CH/2}); }
+  if (R.length>1){ mid = qz((rootYs[0]+rootYs[rootYs.length-1])/2) + CH/2; lines.push({kind:'ring', x:X(0)+CW, y1:rootYs[0]+CH/2, y2:rootYs[rootYs.length-1]+CH/2}); }
   else mid = rootYs[0]+CH/2;
   if (rk.length){
     rk.forEach(c=>placed.add(c)); rk.forEach(build);
-    if (TIGHT){ const J=joinT(rk.map(c=>DT(c,1)),16), a=Math.min(...J.items.map(n=>n.y)), b=Math.max(...J.items.map(n=>n.y))+CH, T={y:0,...J}; shiftT(T,mid-(a+b)/2);
-      T.items.forEach(n=>{ nodes.push(n); pos[n.id]=n; }); lines.push(...T.ls, {kind:'desc', x1:X(0)+CW+(R.length>1?26:0), y:mid, x2:X(0)+COL+20, ys:J.ys.map(v=>v+mid-(a+b)/2+CH/2)}); }
+    if (TIGHT){ const J=joinT(rk.map(c=>DT(c,1)),16), a=Math.min(...J.items.map(n=>n.y)), b=Math.max(...J.items.map(n=>n.y))+CH, T={y:0,...J}, dy=QUANT?qz(mid-(a+b)/2):mid-(a+b)/2; shiftT(T,dy);
+      T.items.forEach(n=>{ nodes.push(n); pos[n.id]=n; }); lines.push(...T.ls, {kind:'desc', x1:X(0)+CW+(R.length>1?26:0), y:mid, x2:X(0)+COL+20, ys:J.ys.map(v=>v+dy+CH/2)}); }
     else {
     const tot = rk.reduce((a,c)=>a+size(c),0) + GAPF*(rk.length-1);
     let t = mid - tot/2; const ys=[];
@@ -905,7 +909,7 @@ function layout(){
       let d=`M${l.x1} ${sh(l.y)}H${xm}M${xm} ${sh(lo)}V${sh(hi)}`; l.ys.forEach(y=>d+=`M${xm} ${sh(y)}H${l.x2}`); paths.push({d});
     } else if (l.kind==='ring'){
       paths.push({d:`M${l.x} ${sh(l.y1)}H${l.x+26}V${sh(l.y2)}H${l.x}`});
-      LAY_ring = {x:l.x+4, y:sh((l.y1+l.y2)/2)-13};
+      LAY_ring = QUANT ? {x:l.x-12, y:sh(mid)-13} : {x:l.x+4, y:sh((l.y1+l.y2)/2)-13};
     }
   }
   const W = Math.max(...nodes.map(n=>n.x))+CW+60, H = Math.max(...nodes.map(n=>n.y))+CH+60;
@@ -1588,67 +1592,41 @@ function openDocAdd(k, doc, photo){
 const PRO = (()=>{ try { return JSON.parse(localStorage.getItem('nase-rodina-tisk'))||{}; } catch(e){ return {}; } })();
 const proSave = ()=>{ try { localStorage.setItem('nase-rodina-tisk', JSON.stringify(PRO)); } catch(e){} };
 const MM = 96/25.4;  // CSS pixelů na milimetr
-// Strom se rozdělí na svislé pásy (švy vedou mezi sloupci karet) a každý pás zvlášť na listy (švy mezi kartami).
-// Hledá se co největší měřítko, při kterém se vše vejde na daný počet listů; prázdné listy nevznikají.
-const SHEET={m:6, glue:4};  // okraj, který tiskárna nepotiskne, a místo na lepidlo za švem (mm)
-function treeCols(){
-  const xs=[...new Set(LAY.nodes.map(n=>n.x))].sort((a,b)=>a-b), cols=[];
-  for (const x of xs){ const c=cols[cols.length-1]; if (c&&x-c.x<60) continue; cols.push({x}); }
-  const colOf=x=>{ let i=cols.length-1; while (i&&cols[i].x>x+.5) i--; return i; };
-  cols.forEach(c=>{ c.iv=[]; c.soft=[]; c.ext=[]; c.r=0; });
-  LAY.nodes.forEach((n,i)=>{ const c=cols[colOf(n.x)]; c.iv.push([n.y-3,n.y+CH+3]); c.r=Math.max(c.r,n.x+CW);
-    const q=LAY.nodes[i-1]; if (n.partner&&q&&colOf(q.x)===colOf(n.x)) c.soft.push([Math.min(q.y,n.y),Math.max(q.y,n.y)+CH]); });
-  if (LAY.ring) cols[colOf(LAY.ring.x)].iv.push([LAY.ring.y-17,LAY.ring.y+43]);
-  LAY.weds.forEach(w=>cols[colOf(w.x)].iv.push([w.y-19,w.y+19]));
-  for (const p of LAY.paths){ let x=0,y=0; for (const t of p.d.match(/[MHV][^MHV]*/g)||[]){ const v=t.slice(1).trim().split(/[ ,]+/).map(Number);
-    if (t[0]==='M'){ x=v[0]; y=v[1]; } else if (t[0]==='H'){ x=v[0]; } else { cols[colOf(x+7)].ext.push([Math.min(y,v[0]),Math.max(y,v[0])]); y=v[0]; } } }
-  cols.forEach((c,i)=>{ c.s=c.x-7; }); return cols;
-}
-function stripOf(cols,i,j){
-  const cs=cols.slice(i,j+1), iv=cs.flatMap(c=>c.iv).sort((a,b)=>a[0]-b[0]), soft=cs.flatMap(c=>c.soft), all=[...iv,...cs.flatMap(c=>c.ext)];
-  const top=Math.min(...all.map(v=>v[0]))-30, bot=Math.max(...all.map(v=>v[1]))+4;   // 30 = místo na název generace
-  iv.unshift([top,Math.min(...iv.map(v=>v[0]))+1]);
-  const mg=[]; for (const v of iv){ const l=mg[mg.length-1]; if (l&&v[0]<=l[1]) l[1]=Math.max(l[1],v[1]); else mg.push([...v]); }
-  return {i,j,x0:cols[i].s,x1:j<cols.length-1?cols[j+1].s:Math.max(...cs.map(c=>c.r))+3,top,bot,mg,soft};
-}
-function stripSheets(st,k,A,B){  // nejmenší počet listů pro pás; Infinity = nevejde se
-  if ((st.x1-st.x0)*k > (st.last?A:A-SHEET.glue)) return Infinity;
-  const full=B/k, step=(B-SHEET.glue)/k; let y=st.top, n=1;
-  while (st.bot-y>full){ let c=y+step; const h=st.mg.find(v=>v[0]<c&&v[1]>c); if (h) c=h[0]; if (c<=y+1) return Infinity; y=c; if (++n>40) return Infinity; }
-  return n;
-}
-function planAt(cols,strips,k,A,B,max){  // rozdělení sloupců do pásů s nejmenším počtem listů
-  const N=cols.length, best=[{n:0,w:0,l:[]}];
-  for (let j=1;j<=N;j++){ best[j]=null; for (let i=j-1;i>=0;i--){ if (!best[i]) continue; const st=strips[i][j-1], n=stripSheets(st,k,A,B); if ((st.x1-st.x0)*k>A) break; if (n===Infinity) continue;
-    const t=best[i].n+n; if (t>max) continue; const w=best[i].w+n*100+1; if (!best[j]||w<best[j].w) best[j]={n:t,w,l:[...best[i].l,[i,j-1,n]]}; } }
-  return best[N];
-}
-function stripSeams(st,n,k,B){  // švy v pásu: neřezat karty, nerozdělit manžele, listy zhruba stejně plné
-  if (n===1) return [st.top]; const full=B/k, step=(B-SHEET.glue)/k, d=2, M=Math.floor((st.bot-st.top)/d), avg=(st.bot-st.top)/n;
-  const cost=new Array(M+1).fill(Infinity);
-  for (let q=0;q<=M;q++){ const y=st.top+q*d; if (st.mg.some(v=>v[0]<y&&v[1]>y)) continue; let near=30; for (const v of st.mg) near=Math.min(near,Math.abs(y-v[0]),Math.abs(y-v[1])); cost[q]=(30-near)*.6+(st.soft.some(v=>v[0]<y&&v[1]>y)?400:0); }
-  let prev=new Array(M+1).fill(Infinity); prev[0]=0; const from=[];
-  for (let i=1;i<n;i++){ const cur=new Array(M+1).fill(Infinity), fr=new Array(M+1).fill(-1), S=Math.floor(step/d);
-    for (let x=1;x<=M;x++) if (cost[x]<Infinity) for (let y=Math.max(0,x-S);y<x;y++) if (prev[y]<Infinity){ const c=prev[y]+cost[x]+Math.pow(((x-y)*d-avg)/avg,2)*60; if (c<cur[x]){ cur[x]=c; fr[x]=y; } }
-    prev=cur; from.push(fr); }
-  let end=-1, bc=Infinity; for (let x=0;x<=M;x++) if (st.bot-st.top-x*d<=full && prev[x]<Infinity){ const c=prev[x]+Math.pow((st.bot-st.top-x*d-avg)/avg,2)*60; if (c<bc){ bc=c; end=x; } }
-  if (end<0){ const at=[st.top]; let y=st.top; while (st.bot-y>full){ let c=y+step; const h=st.mg.find(v=>v[0]<c&&v[1]>c); if (h) c=h[0]; at.push(y=c); } return at; }
-  const at=[end]; for (let i=from.length-1;i>=0;i--) at.unshift(from[i][at[0]]); return at.map(x=>st.top+x*d);
-}
+// Slepený strom je vždy obdélník: C × R stejně velkých dílů. Karty leží na mřížce, takže spoje (= ohyby) vedou jen mezi nimi.
+const SHEET={m:6, glue:4};  // okraj, který tiskárna nepotiskne, a místo na lepidlo za spojem (mm)
 function treeSheetsPlan(max, orient){
-  const cols=treeCols(), N=cols.length, strips=cols.map((_,i)=>cols.map((_,j)=>j<i?null:{...stripOf(cols,i,j),last:j===N-1}));
-  let best=null;
+  QUANT=true; SLOT=62; COL=230; layout();
+  const N=Math.max(...LAY.nodes.map(n=>Math.floor((n.x+1)/COL)))+1, H=Math.round((Math.max(...LAY.nodes.map(n=>n.y))-70)/SLOT)+1; let best=null;
   for (const land of orient==='land'?[true]:orient==='port'?[false]:[false,true]){
-    const pw=land?297:210, ph=land?210:297, A=pw-2*SHEET.m, B=ph-2*SHEET.m, at=mm=>planAt(cols,strips,mm/CW,A,B,max);
-    let mm=0; for (let q=130;q>=8;q-=1) if (at(q)){ mm=q; break; } if (!mm) continue;
-    for (let q=mm+.9;q>mm;q-=.1) if (at(q)){ mm=q; break; }
-    const pl=at(mm); if (!best||mm>best.cardMm+.4||(Math.abs(mm-best.cardMm)<=.4&&pl.n<best.n)) best={land,pw,ph,A,B,cardMm:mm,k:mm/CW,n:pl.n,pl};
-  }
-  if (!best) return null; let no=0;
-  best.strips=best.pl.l.map(([i,j,n])=>{ const st=strips[i][j], ys=stripSeams(st,n,best.k,best.B); return {...st,ys,first:no+1,n:(no+=ys.length,ys.length)}; }); best.n=no;
-  const X0=best.strips[0].x0, X1=Math.max(...best.strips.map(q=>q.x1)), Y0=Math.min(...best.strips.map(q=>q.top)), Y1=Math.max(...best.strips.map(q=>q.bot));
-  Object.assign(best,{X0,X1,Y0,Y1,wcm:(X1-X0)*best.k/10,hcm:(Y1-Y0)*best.k/10,split:best.strips.reduce((t,q)=>t+q.ys.slice(1).filter(y=>q.soft.some(v=>v[0]<y&&v[1]>y)).length,0)});
-  return best;
+    const pw=land?297:210, ph=land?210:297, w=pw-2*SHEET.m-SHEET.glue, h=ph-2*SHEET.m-SHEET.glue;
+    for (let C=1;C<=Math.min(N,max);C++) for (let R=1;C*R<=max;R++){
+      const cps=Math.ceil(N/C), nr=Math.max(1,Math.ceil((H+1)/R)); if (C>1&&Math.ceil(N/cps)<C) continue;
+      const k=Math.min(w/(cps*230), h/(nr*62)), mm=k*CW;
+      if (!best||mm>best.cardMm+.3||(Math.abs(mm-best.cardMm)<=.3&&C*R<best.n)) best={land,pw,ph,w,h,C,R,cps,k,cardMm:mm,n:C*R};
+    } }
+  const L=best; L.nr=Math.max(Math.ceil((H+1)/L.R),Math.floor(L.h/(62*L.k)+1e-6));   // řádků karet na list
+  COL=L.w/(L.cps*L.k); SLOT=L.h/(L.nr*L.k); layout(); L.lay=LAY; L.col=COL; L.slot=SLOT;
+  // volné řádky a sloupce rozdělit tak, aby ohyb nedělil manžele ani kolečka
+  const spareC=L.C*L.cps-N, spareR=L.R*L.nr-H, row=n=>Math.round((n.y-70)/SLOT), pairs=[];
+  LAY.nodes.forEach((n,i)=>{ const q=LAY.nodes[i-1]; if (n.partner&&q&&Math.abs(q.x-n.x)<40&&row(n)-row(q)===1) pairs.push(row(q)); });
+  L.padC=Math.floor(spareC/2); let bs=1e9;
+  for (let o=1;o<=Math.max(1,spareR);o++){ const split=pairs.filter(q=>(q+o+1)%L.nr===0).length, sc=split*10+Math.abs(o-1-(spareR-1)/2); if (sc<bs){ bs=sc; L.padR=o; L.split=split; } }
+  const edge=Math.max(4,(COL-220)/2);  // spoj vede středem mezery mezi sloupci
+  L.x0=-edge-L.padC*COL; L.y0=70-(SLOT-CH)/2-L.padR*SLOT; L.lab=70-(SLOT-CH)/2-SLOT*.42;
+  L.wcm=L.C*L.w/10; L.hcm=L.R*L.h/10; L.spot=titleSpot(L); return L;
+}
+// největší volné místo uvnitř jednoho dílu – pro nadpis
+function titleSpot(L){
+  const W=L.C*L.cps, H=L.R*L.nr, g=Array.from({length:H},()=>new Array(W).fill(0)), cx=x=>Math.floor((x-L.x0)/L.col+1e-6), cy=y=>Math.floor((y-L.y0)/L.slot+1e-6), set=(r,c)=>{ if (g[r]&&c>=0&&c<W) g[r][c]=1; };
+  L.lay.nodes.forEach(n=>set(cy(n.y+CH/2),cx(n.x+CW/2))); L.lay.labels.forEach(l=>set(L.padR-1,cx(l.x+CW/2)));
+  for (const p of L.lay.paths){ let x=0,y=0; for (const t of p.d.match(/[MHV][^MHV]*/g)||[]){ const v=t.slice(1).trim().split(/[ ,]+/).map(Number);
+    if (t[0]==='M'){ x=v[0]; y=v[1]; } else if (t[0]==='H'){ for (let c=cx(Math.min(x,v[0])+1);c<=cx(Math.max(x,v[0])-1);c++) set(cy(y),c); x=v[0]; } else { for (let r=cy(Math.min(y,v[0])+1);r<=cy(Math.max(y,v[0])-1);r++) set(r,cx(x)); y=v[0]; } } }
+  if (L.lay.ring) for (const d of [-20,13,46]) set(cy(L.lay.ring.y+d),cx(L.lay.ring.x+22));
+  let best=null; const cw=L.w/L.cps, ch=L.h/L.nr;
+  for (let R=0;R<L.R;R++) for (let C=0;C<L.C;C++) for (let r0=0;r0<L.nr;r0++) for (let c0=0;c0<L.cps;c0++) for (let r1=r0;r1<L.nr;r1++) for (let c1=c0;c1<L.cps;c1++){
+    let ok=true; for (let r=r0;r<=r1&&ok;r++) for (let c=c0;c<=c1;c++) if (g[R*L.nr+r][C*L.cps+c]){ ok=false; break; } if (!ok) break;
+    const w=(c1-c0+1)*cw, h=(r1-r0+1)*ch, sc=Math.min(w/2.6,h)+(w*h)/1e5; if (!best||sc>best.sc) best={sc,R,C,x:c0*cw,y:r0*ch,w,h}; }
+  return best&&best.sc>18?best:null;
 }
 function treePrintInner(photos, box){
   const inB=(x,y,w,h)=>!box||(x<box.x1&&x+w>box.x0&&y<box.y1&&y+h>box.y0);
@@ -1664,48 +1642,46 @@ function treePrintInner(photos, box){
   return h+small;
 }
 function buildTreeSheets(o){
-  const L=treeSheetsPlan(+o.maxn||12,o.orient), k=L.k, sc=k*MM, G=SHEET.glue, m=SHEET.m; let html='', no=0;
-  // značky na svislých švech: stejné písmeno na obou stranách musí lícovat
-  const marks=[]; const AZ='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  L.strips.forEach((st,i)=>{ const nx=L.strips[i+1]; if (!nx) return; const a=Math.max(st.top,nx.top)+34, b=Math.min(st.bot,nx.bot);
-    const busy=[...st.mg.slice(1),...nx.mg.slice(1)], seams=[...st.ys,...nx.ys], hor=LAY.paths.flatMap(p=>[...p.d.matchAll(/M(-?[\d.]+) (-?[\d.]+)H(-?[\d.]+)/g)].filter(q=>Math.min(q[1],q[3])<=nx.x0+10&&Math.max(q[1],q[3])>=nx.x0-10).map(q=>+q[2]));
-    const every=Math.max(180,(L.B/k)*.55); let next=a;
-    for (let y=a;y<b;y+=4) if (y>=next && !seams.some(v=>Math.abs(v-y)<16) && !hor.some(v=>Math.abs(v-y)<14)){ marks.push({x:nx.x0,y,t:AZ[marks.length%26]+(marks.length>25?'2':''),s:i}); next=y+every; } });
-  L.strips.forEach((st,i)=>{ st.ys.forEach((y0,r)=>{ no++; const lastR=r===st.ys.length-1, lastS=i===L.strips.length-1, y1=lastR?st.bot:st.ys[r+1], vw=(st.x1-st.x0)*k, vh=(y1-y0)*k;
-    const inner=treePrintInner(o.photos,{x0:st.x0,x1:st.x1,y0,y1,lab:r===0?st.top+7:null});
-    let mk=''; const tick=(l,t,w,h,c)=>`<div class="cut" style="left:${l}mm;top:${t}mm;${w?`width:${w}mm;border-top-width:.3mm`:`height:${h}mm;border-left-width:.3mm`}"></div>`;
-    if (i>0) mk+=tick(m,0,0,L.ph)+`<div class="lab" style="left:${m+1}mm;bottom:1.2mm">✂ levý okraj odstřihnout</div>`;
-    if (r>0) mk+=tick(0,m,L.pw,0)+`<div class="lab" style="left:${m+45}mm;top:1.2mm">✂ horní okraj odstřihnout a list nalepit na spodní okraj listu ${no-1}</div>`;
-    if (!lastR) mk+=tick(0,m+vh,m,0)+tick(L.pw-m,m+vh,m,0)+`<div class="lab" style="left:${m+45}mm;top:${Math.min(L.ph-4.4,m+vh+.8)}mm">sem nalepit list ${no+1} ↓</div>`;
-    if (!lastS) mk+=tick(m+vw,0,0,m)+tick(m+vw,L.ph-m,0,m);
-    for (const q of marks) if (q.y>=y0&&q.y<y1){ const t=m+(q.y-y0)*k; if (q.s===i) mk+=`<div class="mk" style="left:${m+vw-5}mm;top:${t}mm;text-align:right">${q.t}</div>`; if (q.s===i-1) mk+=`<div class="mk" style="left:${m}mm;top:${t}mm">${q.t}</div>`; }
-    html+=`<div class="shw"><div class="shc">${L.n>1?`List ${no} z ${L.n}`:'1 list'} · papír A4 ${L.land?'na šířku':'na výšku'}</div><div class="tp ${L.land?'':'port'}">${no===1&&o.title&&L.n>1?`<div class="ttl">${esc(o.title)}</div>`:''}
-      <div class="vp" style="left:${m}mm;top:${m}mm;width:${vw}mm;height:${vh}mm"><div class="in" style="left:${-st.x0*k}mm;top:${-y0*k}mm;width:${LAY.W}px;height:${LAY.H}px;transform:scale(${sc})">${inner}</div></div>
-      ${mk}<div class="lab" style="right:${m}mm;bottom:1.2mm">${L.n>1?`List ${no} z ${L.n}`:''}</div></div></div>`; }); });
+  const L=treeSheetsPlan(+o.maxn||15,o.orient), k=L.k, sc=k*MM, m=SHEET.m; let html='', no=0;
+  const ln=(l,t,w,h,cls)=>`<div class="cut ${cls||''}" style="left:${l}mm;top:${t}mm;${w?`width:${w}mm;border-top-width:.3mm`:`height:${h}mm;border-left-width:.3mm`}"></div>`;
+  for (let r=0;r<L.R;r++) for (let c=0;c<L.C;c++){ no++;
+    const x0=L.x0+c*L.cps*L.col, y0=L.y0+r*L.nr*L.slot, x1=x0+L.cps*L.col, y1=y0+L.nr*L.slot, one=L.n===1;
+    const inner=treePrintInner(o.photos,{x0,x1,y0,y1,lab:r===Math.floor((L.padR-1)/L.nr)?L.lab:null});
+    let mk='', lab='';
+    if (!one){ const top=r===0, bot=r===L.R-1, lef=c===0, rig=c===L.C-1;
+      // plná čára = okraj hotového obdélníku, čárkovaná = ustřihnout a přilepit na sousední list
+      mk+=lef?ln(m,m,0,L.h,'edge'):ln(m,0,0,L.ph); mk+=top?ln(m,m,L.w,0,'edge'):ln(0,m,L.pw,0);
+      mk+=rig?ln(m+L.w,m,0,L.h,'edge'):ln(m+L.w,0,0,m)+ln(m+L.w,m+L.h,0,L.ph-m-L.h); mk+=bot?ln(m,m+L.h,L.w,0,'edge'):ln(0,m+L.h,m,0)+ln(m+L.w,m+L.h,L.pw-m-L.w,0);
+      lab=`<div class="lab" style="left:${m+3}mm;top:${m+L.h+2.2}mm">List ${no} · ${r+1}. řada, ${c+1}. zleva${bot?'':' · sem nalepit řadu pod ním'}</div>`; }
+    const t=L.spot, ttl=t&&t.R===r&&t.C===c&&o.title?(()=>{ const f=Math.min(t.w/Math.max(9,o.title.length)*1.75, t.h*.34, 17); return `<div class="tspot" style="left:${m+t.x}mm;top:${m+t.y}mm;width:${t.w}mm;height:${t.h}mm">${ORN}<div style="font-size:${f.toFixed(1)}mm">${esc(o.title)}</div>${ORN}</div>`; })():'';
+    html+=`<div class="shw"><div class="shc">${one?'1 list':`List ${no} z ${L.n}`} · papír A4 ${L.land?'na šířku':'na výšku'}</div><div class="tp ${L.land?'':'port'}">
+      <div class="vp" style="left:${m}mm;top:${m}mm;width:${L.w}mm;height:${L.h}mm"><div class="in" style="left:${-x0*k}mm;top:${-y0*k}mm;width:${LAY.W}px;height:${LAY.H}px;transform:scale(${sc})">${inner}</div></div>${ttl}${mk}${lab}</div></div>`; }
   return {html:(L.n>1?guideSheet(L,o):'')+html, L};
 }
-// první strana: plánek, jak listy slepit
+// první strana: plánek, jak listy slepit a složit
 function planSvg(L,w,h){
-  const W=L.X1-L.X0, H=L.Y1-L.Y0, f=Math.min(w/W,h/H); let g='', no=0;
-  g+=LAY.nodes.map(n=>`<rect x="${(n.x-L.X0)*f}" y="${(n.y-L.Y0)*f}" width="${CW*f}" height="${CH*f}" rx="${6*f}" fill="none" stroke="#999" stroke-width=".25"/>`).join('');
-  L.strips.forEach((st,i)=>st.ys.forEach((y,r)=>{ no++; const y1=r<st.ys.length-1?st.ys[r+1]:st.bot, X=(st.x0-L.X0)*f, Y=(y-L.Y0)*f, ww=(st.x1-st.x0)*f, hh=(y1-y)*f, R=Math.min(6,ww*.2,hh*.3);
-    g+=`<rect x="${X}" y="${Y}" width="${ww}" height="${hh}" fill="none" stroke="#111" stroke-width=".5"/><circle cx="${X+ww/2}" cy="${Y+hh/2}" r="${R}" fill="#fff" stroke="#111" stroke-width=".4"/><text x="${X+ww/2}" y="${Y+hh/2+R*.38}" text-anchor="middle" font-size="${R*1.1}" font-family="Georgia,serif" font-weight="600" fill="#111">${no}</text>`; }));
+  const W=L.C*L.w, H=L.R*L.h, f=Math.min(w/W,h/H), k=L.k*f; let g=L.lay.nodes.map(n=>`<rect x="${(n.x-L.x0)*k}" y="${(n.y-L.y0)*k}" width="${CW*k}" height="${CH*k}" rx="${6*k}" fill="none" stroke="#999" stroke-width=".25"/>`).join('');
+  if (L.spot){ const t=L.spot; g+=`<text x="${((t.C*L.w)+t.x+t.w/2)*f}" y="${((t.R*L.h)+t.y+t.h/2)*f}" text-anchor="middle" font-size="${Math.min(4,t.w*f/9)}" font-family="Georgia,serif" fill="#555">nadpis</text>`; }
+  for (let r=0,no=0;r<L.R;r++) for (let c=0;c<L.C;c++){ no++; const X=c*L.w*f, Y=r*L.h*f, ww=L.w*f, hh=L.h*f, q=Math.min(6,ww*.16,hh*.2);
+    g+=`<rect x="${X}" y="${Y}" width="${ww}" height="${hh}" fill="none" stroke="#111" stroke-width=".45" stroke-dasharray="2 1"/><circle cx="${X+ww/2}" cy="${Y+hh/2}" r="${q}" fill="#fff" stroke="#111" stroke-width=".4"/><text x="${X+ww/2}" y="${Y+hh/2+q*.38}" text-anchor="middle" font-size="${q*1.1}" font-family="Georgia,serif" font-weight="600" fill="#111">${no}</text>`; }
+  g+=`<rect x="0" y="0" width="${W*f}" height="${H*f}" fill="none" stroke="#111" stroke-width=".9"/>`;
   return `<svg viewBox="-1 -1 ${W*f+2} ${H*f+2}" style="width:${W*f+2}mm;max-width:100%;display:block;margin:0 auto">${g}</svg>`;
 }
 function guideSheet(L,o){
-  const cols=L.strips.map((st,i)=>`${i+1}. sloupec: ${st.n===1?`list ${st.first}`:`listy ${st.first}–${st.first+st.n-1}`}`).join(' · ');
-  return `<div class="shw"><div class="shc">Plánek na slepení · papír A4 ${L.land?'na šířku':'na výšku'}</div><div class="tp ${L.land?'':'port'} guide"><div class="gd"><h2>${esc(o.title||'Rodokmen')}</h2><p class="c">Jak slepit ${plur(L.n,'list','listy','listů')} dohromady</p>
-    ${planSvg(L,L.pw-34,L.ph-(L.land?92:105))}
-    <ol><li><b>Sloupce:</b> u každého sloupce odstřihněte u spodního listu horní okraj a nalepte ho na spodní okraj listu nad ním. ${cols}.</li>
-    <li><b>Spojení sloupců:</b> u druhého a dalších sloupců odstřihněte levý okraj a nalepte ho na pravý okraj předchozího sloupce. Čáry a stejná písmena (A–A, B–B…) musí navazovat.</li>
-    <li>Sloupce nejsou stejně vysoké, to je v pořádku. Přečnívající bílý papír odstřihněte.</li></ol></div></div></div>`;
+  const cm=v=>String(Math.round(v*10)/10).replace('.',',');
+  return `<div class="shw"><div class="shc">Plánek na slepení · papír A4 ${L.land?'na šířku':'na výšku'}</div><div class="tp ${L.land?'':'port'} guide"><div class="gd"><h2>${esc(o.title||'Rodokmen')}</h2><p class="c">${plur(L.n,'list','listy','listů')} → obdélník ${cm(L.wcm)} × ${cm(L.hcm)} cm</p>
+    ${planSvg(L,L.pw-34,L.ph-(L.land?104:118))}
+    <ol>${L.C>1?`<li><b>Řady:</b> u každého listu kromě prvního v řadě ustřihněte levý okraj podle čárkované čáry a nalepte ho na pravý okraj sousedního listu, přesně k ryskám.</li>`:''}
+    ${L.R>1?`<li><b>Řady k sobě:</b> u druhé a dalších řad ustřihněte horní okraj a nalepte je na spodní okraj řady nad nimi.</li>`:''}
+    <li><b>Okraje:</b> nakonec ořízněte celý strom podle plné čáry dokola.</li>
+    <li><b>Skládání:</b> překládejte přesně ve spojích, střídavě tam a zpět jako mapu. Všechny díly jsou stejné, složený strom má ${cm(L.w/10)} × ${cm(L.h/10)} cm.</li></ol></div></div></div>`;
 }
 function plainText(t){ return (t||'').replace(/@\[([^\]]+)\]\(([\w-]+)\)/g,'$1'); }
 // rod Šperlichů do knihy nepatří, ani když je ve stromu zrovna rozbalený
 function noSper(fn){ const s=S.sper, root=S.root; S.sper=false; if (s||root.some(isSper)) S.root=DEFAULT_ROOT.slice(); try { return fn(); } finally { S.sper=s; S.root=root; } }
 // totéž pro tisky a exporty stromu: strom se na chvíli rozloží bez Šperlichů
 // (pro tisk mají sloupce menší mezery, takže karty vyjdou větší)
-function noSperTree(fn){ return noSper(()=>{ const lay=LAY, col=COL; try { COL=226; TIGHT=true; layout(); return fn(); } finally { LAY=lay; COL=col; TIGHT=false; } }); }
+function noSperTree(fn){ return noSper(()=>{ const lay=LAY, col=COL, sl=SLOT; try { COL=226; TIGHT=true; layout(); return fn(); } finally { LAY=lay; COL=col; SLOT=sl; TIGHT=false; QUANT=false; } }); }
 function bookPeople(o){
   // Pavel a děti patří k Zuzaně, do knihy ano; předci Šperlichovi ne
   const all=Object.keys(P()).filter(k=>!isSper(k) && (P()[k].line!==SPER||(P()[k].gen??0)<=0) && !P()[k].pending);
@@ -1934,13 +1910,14 @@ function printRootOpts(){
 }
 function renderPrint(pane){
   const again=()=>{ const y=pane.closest('.pane')?.scrollTop; renderPrint(pane); if (y!=null) pane.closest('.pane').scrollTop=y; };
-  const o=Object.assign({maxn:12,photos:true,title:'Rodokmen naší rodiny',who:'story',mem:true,docs:true,prepis:true,bphotos:true,lines:true,btitle:'Naše rodina'},PRO);
+  const o=Object.assign({maxn:15,photos:true,title:'Rodokmen naší rodiny',who:'story',mem:true,docs:true,prepis:true,bphotos:true,lines:true,btitle:'Naše rodina'},PRO);
   if (!['auto','port','land'].includes(o.orient)||o.cols){ o.orient='auto'; delete o.cols; delete o.rows; delete PRO.cols; delete PRO.rows; }
+  if (!o.v2){ o.maxn=15; o.v2=1; }  // 15 listů: nejlepší poměr velikosti karet a papíru
   Object.assign(PRO,o);
-  const L=noSperTree(()=>treeSheetsPlan(+o.maxn,o.orient)), opts=noSperTree(()=>[1,2,4,6,8,10,12,16,20,24,30].map(n=>[n,treeSheetsPlan(n,o.orient)])), plan=noSperTree(()=>L.n>1?planSvg(L,110,90):''), rootNames=noSper(()=>S.root.filter(ex).map(k=>P()[k].n).join(' a '));
+  const opts=noSperTree(()=>[1,2,4,6,8,9,10,12,15,16,18,20,24,28,30].map(n=>[n,treeSheetsPlan(n,o.orient)])), L=noSperTree(()=>treeSheetsPlan(+o.maxn,o.orient)), plan=L.n>1?planSvg(L,110,90):'', rootNames=noSper(()=>S.root.filter(ex).map(k=>P()[k].n).join(' a '));
   const bk=bookPeople(o);
   pane.innerHTML=`<div class="adcard"><h3 class="serif" style="margin-top:0">🌳 Rodokmen na zeď (slepený z listů A4)</h3>
-    <div class="meta">Vytiskne se strom od: <b>${esc(rootNames)}</b>. Chcete-li začít u někoho jiného, otevřete ho ve stromu a zvolte „Strom od této osoby“. Aplikace sama najde největší možné karty a spoje vede jen mezi nimi.</div>
+    <div class="meta">Vytiskne se strom od: <b>${esc(rootNames)}</b>. Chcete-li začít u někoho jiného, otevřete ho ve stromu a zvolte „Strom od této osoby“. Po slepení vyjde <b>vždy obdélník</b>, který se dá složit přesně ve spojích.</div>
     <div class="prset">
       <label>Od koho strom začíná<select id="prroot">${printRootOpts().map(([v,t,r])=>`<option value="${r}" ${r===S.root.join()?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
       <label>Kolik listů papíru chcete slepit?<select data-po="maxn">${opts.filter(([n,l],i)=>l&&(i===0||l.cardMm>opts[i-1][1].cardMm+.5||+o.maxn===n)).map(([n,l])=>`<option value="${n}" ${+o.maxn===n?'selected':''}>${plur(l.n,'list','listy','listů')} – karta ${(l.cardMm/10).toFixed(1).replace('.',',')} cm</option>`).join('')}</select></label>
@@ -1948,7 +1925,7 @@ function renderPrint(pane){
       <label>Nadpis na prvním listu<input type="text" data-po="title" value="${esc(o.title)}"></label>
       <label class="ck"><input type="checkbox" data-po="photos" ${o.photos?'checked':''}> fotky na kartách</label>
     </div>
-    <div class="note" style="margin:6px 0 12px">Vytiskne se <b>${plur(L.n,'list','listy','listů')}</b> A4 ${L.land?'na šířku':'na výšku'}, ${L.n>1?'po slepení':'strom'} asi <b>${Math.round(L.wcm)} × ${Math.round(L.hcm)} cm</b>. ${L.n>1?'Žádná karta není přeříznutá. Navíc se vytiskne jedna strana s plánkem, jak listy slepit.':''}${L.cardMm<35?' <b style="color:#9B2C2C">Písmo bude drobné, přidejte listy.</b>':''}</div>
+    <div class="note" style="margin:6px 0 12px">Vytiskne se <b>${plur(L.n,'list','listy','listů')}</b> A4 ${L.land?'na šířku':'na výšku'}, ${L.n>1?'po slepení':'strom'} asi <b>${Math.round(L.wcm)} × ${Math.round(L.hcm)} cm</b>. ${L.n>1?'Spoje i ohyby vedou jen mezi kartami. Navíc se vytiskne jedna strana s plánkem, jak listy slepit a složit.':''}${L.cardMm<35?' <b style="color:#9B2C2C">Písmo bude drobné, přidejte listy.</b>':''}</div>
     ${plan?`<div style="margin:0 0 12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px">${plan}</div>`:''}
     <button class="btn pri" id="prtree">Náhled a tisk rodokmenu</button></div>
     <div class="adcard"><h3 class="serif" style="margin-top:0">📖 Kniha příběhů</h3>

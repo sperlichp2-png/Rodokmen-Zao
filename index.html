@@ -755,6 +755,8 @@ function male(sur){
 }
 function familySurname(k){ const p=P()[k]; return isF(k) ? male(lastWord(p.n)) : lastWord(p.n); }
 
+// koho ve stromu kreslit nad partnerkou (ostatní partneři jsou pod ní)
+const ABOVE={zd1:['pa1']};
 /* ---------- popisky ---------- */
 function initials(n){ const w=n.replace(/\(.*?\)/g,'').split(/\s+/).filter(x=>/^\p{L}/u.test(x)&&!/^ml\.?$/.test(x)); return ((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase(); }
 const place = s => s ? s.split(/ č\.| u |\(|,/)[0].trim() : '';
@@ -837,35 +839,37 @@ function layout(){
   const DK = {}, GAPF = 14;
   function build(k){
     placed.add(k);
-    const sp = partnersOf(k).filter(s=>!placed.has(s)&&!ancSet.has(s)); sp.forEach(s=>placed.add(s));
+    const all = partnersOf(k).filter(s=>!placed.has(s)&&!ancSet.has(s)); all.forEach(s=>placed.add(s));
+    const isUp = s=>(ABOVE[k]||[]).includes(s), sp=all.filter(s=>!isUp(s)), ab=all.filter(isUp);
     const ks = childrenOf(k).filter(c=>!placed.has(c)&&!ancSet.has(c)); ks.forEach(c=>placed.add(c));
-    DK[k] = {sp, ks}; ks.forEach(build);
+    DK[k] = {sp, ks, ab}; ks.forEach(build);
   }
   const SZ = {};
-  const stackH = k => (1+DK[k].sp.length)*SLOT - (SLOT-CH);
+  const stackH = k => (1+DK[k].sp.length+DK[k].ab.length)*SLOT - (SLOT-CH);
   function size(k){ if (SZ[k]!=null) return SZ[k]; const ks=DK[k].ks; const ch = ks.reduce((a,c)=>a+size(c),0) + GAPF*Math.max(0,ks.length-1); return SZ[k]=Math.max(stackH(k), ch); }
   function D(k, lvl, top){
-    const {sp, ks} = DK[k], inner = size(k), sh = stackH(k);
+    const {sp, ks, ab} = DK[k], inner = size(k), up = ab.length*SLOT, sh = stackH(k)-up;
     const x = X(0)+COL*lvl+20;
     const chsum = ks.reduce((a,c)=>a+size(c),0) + GAPF*Math.max(0,ks.length-1);
-    let t = top + (chsum < sh ? 0 : (inner-chsum)/2); const ys=[];  // málo dětí vedle páru: zarovnat nahoru k rodiči
+    let t = top + (chsum < sh+up ? 0 : (inner-chsum)/2); const ys=[];  // málo dětí vedle páru: zarovnat nahoru k rodiči
     ks.forEach(c=>{ ys.push(D(c,lvl+1,t)+CH/2); t += size(c)+GAPF; });
-    let y = ks.length ? (ys[0]+ys[ys.length-1])/2 - CH/2 : top + (inner-sh)/2;
-    y = Math.min(Math.max(y, top), top+inner-sh);
+    let y = ks.length ? (ys[0]+ys[ys.length-1])/2 - CH/2 : top + up + (inner-sh-up)/2;
+    y = Math.min(Math.max(y, top+up), top+inner-sh);
     // když je některé dítě skoro ve stejné výšce, srovnej rodiče přesně na něj (jinak vznikne malý „zub“ na čáře)
     if (ys.length){ const near = ys.map(v=>v-CH/2).reduce((a,b)=>Math.abs(b-y)<Math.abs(a-y)?b:a);
-      if (Math.abs(near-y) < SLOT*0.9 && near>=top && near<=top+inner-sh) y = near; }
+      if (Math.abs(near-y) < SLOT*0.9 && near>=top+up && near<=top+inner-sh) y = near; }
     const n={id:k,x,y}; nodes.push(n); pos[k]=n;
+    ab.forEach((s,i)=>{ const m={id:s,x:x+16,y:y-SLOT*(i+1),partner:true}; nodes.push(m); pos[s]=m; lines.push({kind:'dsp', up:true, a:k, b:s, x:x+7, y1:y, y2:y-SLOT*(i+1)+CH/2}); });
     sp.forEach((s,i)=>{ const m={id:s,x:x+16,y:y+SLOT*(i+1),partner:true}; nodes.push(m); pos[s]=m; lines.push({kind:'dsp', a:k, b:s, x:x+7, y1:y+CH, y2:y+SLOT*(i+1)+CH/2}); });
     if (ks.length) lines.push({kind:'desc', x1:x+CW, y:y+CH/2, x2:X(0)+COL*(lvl+1)+20, ys});
     return y;
   }
   function DT(k,lvl){
-    const {sp,ks}=DK[k], J=joinT(ks.map(c=>DT(c,lvl+1)),12), x=X(0)+COL*lvl+20, sh=stackH(k), cy=J.ys;
+    const {sp,ks,ab}=DK[k], J=joinT(ks.map(c=>DT(c,lvl+1)),12), x=X(0)+COL*lvl+20, up=ab.length*SLOT, sh=stackH(k)-up, cy=J.ys;
     let y=cy.length?(cy[0]+cy[cy.length-1])/2-(sh-CH)/2:0;
     if (cy.length){ const near=cy.reduce((a,b)=>Math.abs(b-y)<Math.abs(a-y)?b:a); if (Math.abs(near-y)<SLOT*.9) y=near; }
-    y=qz(y); J.items.push({id:k,x,y}); sp.forEach((q,i)=>{ J.items.push({id:q,x:x+16,y:y+SLOT*(i+1),partner:true}); J.ls.push({kind:'dsp',a:k,b:q,x:x+7,y1:y+CH,y2:y+SLOT*(i+1)+CH/2}); });
-    J.con[lvl]=[y,y+sh];
+    y=qz(y); J.items.push({id:k,x,y}); ab.forEach((q,i)=>{ J.items.push({id:q,x:x+16,y:y-SLOT*(i+1),partner:true}); J.ls.push({kind:'dsp',up:true,a:k,b:q,x:x+7,y1:y,y2:y-SLOT*(i+1)+CH/2}); }); sp.forEach((q,i)=>{ J.items.push({id:q,x:x+16,y:y+SLOT*(i+1),partner:true}); J.ls.push({kind:'dsp',a:k,b:q,x:x+7,y1:y+CH,y2:y+SLOT*(i+1)+CH/2}); });
+    J.con[lvl]=[y-up,y+sh];
     if (cy.length){ const ys=cy.map(v=>v+CH/2); J.ls.push({kind:'desc',x1:x+CW,y:y+CH/2,x2:X(0)+COL*(lvl+1)+20,ys}); J.con['g'+lvl]=[Math.min(y+CH/2,...ys)-CH/2,Math.max(y+CH/2,...ys)+CH/2]; }
     return {y,items:J.items,ls:J.ls,con:J.con};
   }
@@ -891,7 +895,7 @@ function layout(){
   const weds=[];  // kde ve dvojicích (kromě hlavního páru) může být kolečko se svatební fotkou
   for (const l of lines){
     if (l.kind==='sp') weds.push({a:l.a, b:l.b, x:X(l.d)+CW+8, y:sh((l.y1+l.y2)/2)});
-    if (l.kind==='dsp') weds.push({a:l.a, b:l.b, x:l.x-3, y:sh(l.y2-CH/2-(SLOT-CH)/2)});
+    if (l.kind==='dsp') weds.push({a:l.a, b:l.b, x:l.x-3, y:sh(l.up?l.y2+CH/2+(SLOT-CH)/2:l.y2-CH/2-(SLOT-CH)/2)});
   }
   const paths=[];
   for (const l of lines){
@@ -1608,7 +1612,7 @@ function treeSheetsPlan(max, orient){
   COL=L.w/(L.cps*L.k); SLOT=L.h/(L.nr*L.k); layout(); L.lay=LAY; L.col=COL; L.slot=SLOT;
   // volné řádky a sloupce rozdělit tak, aby ohyb nedělil manžele ani kolečka
   const spareC=L.C*L.cps-N, spareR=L.R*L.nr-H, row=n=>Math.round((n.y-70)/SLOT), pairs=[];
-  LAY.nodes.forEach((n,i)=>{ const q=LAY.nodes[i-1]; if (n.partner&&q&&Math.abs(q.x-n.x)<40&&row(n)-row(q)===1) pairs.push(row(q)); });
+  LAY.nodes.forEach((n,i)=>{ const q=LAY.nodes[i-1]; if (n.partner&&q&&Math.abs(q.x-n.x)<40&&Math.abs(row(n)-row(q))===1) pairs.push(Math.min(row(q),row(n))); });
   L.padC=Math.floor(spareC/2); let bs=1e9;
   for (let o=1;o<=Math.max(1,spareR);o++){ const split=pairs.filter(q=>(q+o+1)%L.nr===0).length, sc=split*10+Math.abs(o-1-(spareR-1)/2); if (sc<bs){ bs=sc; L.padR=o; L.split=split; } }
   const edge=Math.max(4,(COL-220)/2);  // spoj vede středem mezery mezi sloupci

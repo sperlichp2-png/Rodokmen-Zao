@@ -1364,10 +1364,10 @@ async function openViewer(id){
   document.getElementById('vtitle').textContent=d.title||'Dokument';
   const mine=(d.who===D.me||isAdmin())&&canWrite();
   document.getElementById('vfoot').innerHTML=`<span>Patří k:</span>${(d.p||[]).filter(ex).map(k=>`<button type="button" class="pc" data-vgo="${k}">${esc(P()[k].n)}</button>`).join('')}
-    <span style="flex:1"></span>${d.who&&ex(d.who)?`<span>přidal/a ${esc(short(d.who))}</span>`:''}
-    ${mine?`<button type="button" class="pc" id="vedit">upravit</button><button type="button" class="pc" id="vdel" style="color:#F3A9A9">smazat</button>`:''}${zletNote(d)?`<span style="flex-basis:100%">💡 ${zletNote(d)}</span>`:''}`;
-  const vt=document.getElementById('vtext'); vt.textContent=d.text||''; vt.style.display='none';
-  document.getElementById('vtxt').style.display=d.text?'':'none';
+    ${docAlso(d)?`<span>+ ${esc(docAlso(d))}</span>`:''}<span style="flex:1"></span>${d.who&&ex(d.who)?`<span>přidal/a ${esc(short(d.who))}</span>`:''}
+    ${mine?`<button type="button" class="pc" id="vedit">✏️ upravit, označit lidi</button><button type="button" class="pc" id="vdel" style="color:#F3A9A9">smazat</button>`:''}${zletNote(d)?`<span style="flex-basis:100%">💡 ${zletNote(d)}</span>`:''}`;
+  const vt=document.getElementById('vtext'); vt.textContent=docText(d); vt.style.display='none';
+  document.getElementById('vtxt').style.display=docText(d)?'':'none';
   V.pk=null; document.getElementById('vrot').style.display=mine?'':'none';
   vimg.removeAttribute('src'); viewer.style.display='flex';
   vimg.onload=vFit; const src=await docImg(id); if (src) vimg.src=src; else toast('Dokument se nepodařilo načíst.');
@@ -1422,6 +1422,11 @@ document.getElementById('vfoot').addEventListener('click',e=>{ const t=e.target.
     rpc('delete_item',{p_sid:SID,p_kind:'doc',p_id:id}).then(reload).then(()=>{ closeViewer(); renderPanel(); toast('Dokument smazán.'); }).catch(er=>toast(er.message)); return; }
   if (t.id==='vedit'){ const d=(D.docs||[]).find(x=>x.id===V.id); closeViewer(); openDocAdd(S.sel, d); }
 });
+// lidé na fotce, kteří ve stromu nejsou (kamarádi, sousedé): ukládají se jako poslední řádek textu
+const ALSO=/\n*^Na fotce také: (.*)$/m;
+const docAlso = d => ((d.text||'').match(ALSO)||[])[1]||'';
+const docText = d => (d.text||'').replace(ALSO,'').trim();
+const dpRow = (x,on) => `<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" data-dp="${x}" ${on?'checked':''}>${esc(P()[x].n)}${yr(P()[x].b)?` <small>(${yr(P()[x].b)})</small>`:''}</label>`;
 function docPeopleChoices(k, pre){
   const near=[k, ...partnersOf(k), ...parentsOf(k), ...childrenOf(k), ...siblingsOf(k), ...(pre||[])];
   return [...new Set(near)].filter(x=>P()[x]);
@@ -1535,12 +1540,21 @@ function openDocAdd(k, doc, photo){
     ${doc?'':`<label class="fld">${photo?'Fotka':'Obrázek'}<input type="file" id="dfile" accept="image/*" required></label><div id="dprev" style="display:none;text-align:center;flex:none"><img id="dpimg" alt="" style="max-width:100%;max-height:220px;border-radius:10px;display:block;margin:0 auto 8px"><button type="button" class="btn" id="drot">⟳ Otočit fotku</button></div>`}
     <label class="fld">${photo?'Popisek (nepovinný)':'Název'}<input id="dtitle" value="${esc(doc?doc.title:'')}" placeholder="${photo?'např. Babička a děda na zahradě, 1975':'např. Svatba 1899 – zápis z matriky'}"></label>
     ${photo?'<label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="dwed"> Svatební fotka (ukáže se v kolečku ve stromu; označte oba)</label>':''}
-    <label class="fld" ${photo?'style="display:none"':''}>Přepis (nepovinné)<textarea id="dtext" style="min-height:90px" placeholder="Co je v dokumentu napsáno…">${esc(doc?doc.text||'':'')}</textarea></label>
-    <div class="fld">${photo?'Kdo je na fotce (zaškrtněte)':'Patří k těmto osobám'}<div style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto;margin-top:6px">
-      ${ch.map(x=>`<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" data-dp="${x}" ${pre.includes(x)?'checked':''}>${esc(P()[x].n)}${yr(P()[x].b)?` <small>(${yr(P()[x].b)})</small>`:''}</label>`).join('')}
+    <label class="fld" ${photo?'style="display:none"':''}>Přepis (nepovinné)<textarea id="dtext" style="min-height:90px" placeholder="Co je v dokumentu napsáno…">${esc(doc?docText(doc):'')}</textarea></label>
+    <div class="fld">${photo?'Kdo je na fotce (zaškrtněte)':'Patří k těmto osobám'}<div style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto;margin-top:6px" id="dplist">
+      ${ch.map(x=>dpRow(x,pre.includes(x))).join('')}
     </div></div>
+    <div class="fld">Je tam ještě někdo ze stromu?<input id="dpq" type="search" autocomplete="off" placeholder="Napište jméno, např. teta Jana…"><div id="dphits" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"></div></div>
+    <label class="fld">Kdo na fotce není ve stromu? (nepovinné)<input id="dalso" maxlength="300" value="${esc(doc?docAlso(doc):'')}" placeholder="např. soused Karel Novák, kamarádka Eva"></label>
     <div class="dact"><button type="button" class="btn" id="cancel">Zrušit</button><button class="btn pri" id="dsave">Uložit</button></div>`;
   dlg.querySelector('#cancel').onclick = closeDlg;
+  const q=dlg.querySelector('#dpq'), hits=dlg.querySelector('#dphits'), lst=dlg.querySelector('#dplist');
+  const addP=x=>{ const c=lst.querySelector(`[data-dp="${x}"]`); if (c){ c.checked=true; c.closest('label').scrollIntoView({block:'nearest'}); } else { lst.insertAdjacentHTML('afterbegin',dpRow(x,true)); lst.scrollTop=0; } q.value=''; hits.innerHTML=''; q.focus(); };
+  const find=()=>{ const w=norm(q.value.trim()).split(/\s+/).filter(Boolean), on=new Set([...lst.querySelectorAll('[data-dp]:checked')].map(c=>c.dataset.dp)); if (!w.length) return [];
+    return Object.keys(P()).filter(x=>ex(x)&&!on.has(x)&&w.every(t=>norm(P()[x].n+' '+(P()[x].maiden||'')).includes(t))).sort((a,b)=>living(b)-living(a)||P()[a].n.localeCompare(P()[b].n,'cs')).slice(0,8); };
+  q.oninput=()=>{ const l=find(); hits.innerHTML=l.map(x=>`<button type="button" class="btn" data-addp="${x}" style="height:auto;min-height:36px;padding:4px 10px">+ ${esc(P()[x].n)}${yr(P()[x].b)?` <small>(${yr(P()[x].b)})</small>`:''}</button>`).join('')||(q.value.trim()?'<small>Ve stromu nikdo takový není. Napište ho do políčka níže.</small>':''); };
+  q.onkeydown=e=>{ if (e.key==='Enter'){ e.preventDefault(); const l=find(); if (l.length) addP(l[0]); } };
+  hits.onclick=e=>{ const b=e.target.closest('[data-addp]'); if (b) addP(b.dataset.addp); };
   let picked=null, reading=null;  // vybraný obrázek (už zmenšený a případně otočený)
   if (!doc){
     const show=()=>{ dlg.querySelector('#dpimg').src=picked||''; dlg.querySelector('#dprev').style.display=picked?'block':'none'; };
@@ -1555,7 +1569,7 @@ function openDocAdd(k, doc, photo){
       title = wed ? (/^Svatební fot/i.test(title)?title:'Svatební foto'+(title?' – '+title:'')) : (title||'Fotka'); }
     const btn=dlg.querySelector('#dsave'); btn.disabled=true; btn.textContent='Ukládám…';
     try {
-      const text=dlg.querySelector('#dtext').value.trim();
+      const also=dlg.querySelector('#dalso').value.replace(/\s+/g,' ').trim(), text=[dlg.querySelector('#dtext').value.trim(), also?'Na fotce také: '+also:''].filter(Boolean).join('\n');
       if (doc){ await rpc('edit_doc',{p_sid:SID,p_id:doc.id,p_title:title,p_people:people,p_text:text}); }
       else {
         const f=dlg.querySelector('#dfile').files[0]; if (!f){ btn.disabled=false; btn.textContent='Uložit'; return; }
@@ -1817,7 +1831,7 @@ function bookHtml(o,docImgs,cover){
     if (docs.length){ h+=`<h4>Dokumenty</h4>`; for (const d of docs){
       if (shownDocs.has(d.id)){ h+=`<p class="seen">📄 ${esc(d.title||'Dokument')} – otištěno <span class="pgref" data-d="${d.id}">u této osoby: ${esc(P()[shownDocs.get(d.id)].n)}</span></p>`; continue; }
       shownDocs.set(d.id,k);
-      h+=`<figure><img id="od-${d.id}" src="${docImgs[d.id]}" alt=""><figcaption>${esc(d.title||'Dokument')}${(d.p||[]).length>1?` · týká se: ${names(d.p)}`:''}</figcaption>${o.prepis&&d.text?`<div class="prepis">${esc(d.text)}</div>`:''}${zletNote(d)?`<div class="prepis">💡 ${zletNote(d)}</div>`:''}</figure>`; } }
+      h+=`<figure><img id="od-${d.id}" src="${docImgs[d.id]}" alt=""><figcaption>${esc(d.title||'Dokument')}${(d.p||[]).length>1?` · ${/fot/i.test(d.title||'')?'na fotce':'týká se'}: ${names(d.p)}`:''}${docAlso(d)?` · dále: ${esc(docAlso(d))}`:''}</figcaption>${o.prepis&&docText(d)?`<div class="prepis">${esc(docText(d))}</div>`:''}${zletNote(d)?`<div class="prepis">💡 ${zletNote(d)}</div>`:''}</figure>`; } }
     return h+'</article>'; };
   const today=new Date().toLocaleDateString('cs-CZ',{day:'numeric',month:'long',year:'numeric'});
   const orn=`<div class="orn">${ORN}</div>`;

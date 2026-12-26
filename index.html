@@ -2557,8 +2557,21 @@ const autoKey = a => a===true?'yes':a===false?'no':'global';
 const fmtB = b => b>1e6 ? (b/1e6).toFixed(1).replace('.',',')+' MB' : Math.round(b/1e3)+' kB';
 function adminNav(){
   const n=pendingIds().length, sub=S.asub||'pend';
-  document.getElementById('adminnav').innerHTML = [['pend','Ke schválení'+(n?` <span class="cnt">${n}</span>`:'')],['mem','Členové a práva'],['qr','QR kódy'],['set','Nastavení a místo'],['tisk','🖨️ Tisk pro babičku']]
+  document.getElementById('adminnav').innerHTML = [['pend','Ke schválení'+(n?` <span class="cnt">${n}</span>`:'')],['mem','Členové a práva'],['log','Přihlášení'],['qr','QR kódy'],['set','Nastavení a místo'],['tisk','🖨️ Tisk pro babičku']]
     .map(([k,l])=>`<button type="button" data-asub="${k}" class="${sub===k?'on':''}">${l}</button>`).join('');
+}
+async function renderLog(pane){
+  let l; try { l=await rpc('login_log',{p_sid:SID}); }
+  catch(e){ pane.innerHTML=`<div class="adcard">Přehled zatím není zapnutý v databázi. <small>${esc(e.message)}</small></div>`; return; }
+  if (S.tab!=='admin' || S.asub!=='log') return;
+  const name=k=>ex(k)?esc(P()[k].n):'?';
+  const when=t=>new Date(t).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const by={}; for (const x of l){ const k=x.parent||x.who; (by[k]=by[k]||[]).push(x); }
+  const now=Date.now();
+  pane.innerHTML = `<div class="adcard" style="font-size:14px;line-height:1.5"><b>Přihlášení</b> = kdy se na daném zařízení poprvé přihlásil. <b>Naposledy</b> = kdy tam měl aplikaci naposledy otevřenou.</div>`+
+    (Object.keys(by).length ? Object.entries(by).map(([k,a])=>`<div class="adcard"><b>${name(k)}</b>${now-a[0].seen<3e5?' <span class="ondot"></span> <small>právě teď</small>':` <small>· naposledy ${when(a[0].seen)}</small>`}
+      ${a.map(x=>`<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:13px">${/telefon|spravuje/.test(x.device||'')?'📱':'💻'} ${x.parent?`v profilu dítěte: ${name(x.who)}`:esc(x.device||'zařízení')}${x.revoked?' · <i>odhlášeno</i>':''}<br>přihlášení ${when(x.created)}<br>naposledy ${when(x.seen)}</div>`).join('')}</div>`).join('')
+    : '<div class="adcard">Zatím se nikdo nepřihlásil.</div>');
 }
 async function renderAdmin(){
   if (!isAdmin()) return;
@@ -2577,6 +2590,7 @@ async function renderAdmin(){
     return;
   }
   pane.innerHTML='<div class="empty" style="padding:30px">Načítám…</div>';
+  if (sub==='log'){ await renderLog(pane); return; }
   try { ADM = await rpc('admin_overview',{p_sid:SID}); } catch(e){ pane.innerHTML=`<div class="adcard">${esc(e.message)}</div>`; return; }
   if (sub==='mem'){
     const sper=adults().filter(isSper), all=adults().filter(k=>S.asper||!isSper(k)), M=ADM.members||{};

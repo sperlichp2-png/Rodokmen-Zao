@@ -496,6 +496,15 @@ html[data-view=mobile] body.t-tree #mview{display:block}
   #hint{display:none}
   #legend{display:none}
 }
+.ondot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2FA56A;vertical-align:middle}
+.ondot[hidden]{display:none}
+#online{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font-size:13px}
+#online[hidden]{display:none}
+#online button{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px 3px 4px;font:inherit;cursor:pointer}
+#mentbar{position:fixed;left:50%;transform:translateX(-50%);top:66px;z-index:55;width:min(560px,calc(100% - 20px));box-sizing:border-box;display:flex;gap:10px;align-items:center;background:#FFF4CE;border:2px solid #C9A227;border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(30,36,34,.25);font-size:14px}
+#mentbar .mtxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#4A4F4C;margin-top:2px}
+#mentbar .mx{border:none;background:none;font-size:18px;cursor:pointer;padding:6px}
+.msg.hit .bub{outline:3px solid #C9A227}
 </style>
 </head>
 <body>
@@ -506,7 +515,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
   </div>
   <nav class="tabs" aria-label="Části aplikace">
     <button data-tab="tree" class="on">Strom</button>
-    <button data-tab="chat">Vzkazy <span class="cnt" id="chatcnt" hidden></span></button>
+    <button data-tab="chat">Vzkazy <span class="ondot" id="ondot" hidden title="Někdo z rodiny je online"></span> <span class="cnt" id="chatcnt" hidden></span></button>
     <button data-tab="diary">Deník</button>
     <button data-tab="admin" id="qrtab" hidden>Správa <span class="cnt" id="admcnt" hidden></span></button>
   </nav>
@@ -563,7 +572,7 @@ html[data-view=mobile] body.t-tree #mview{display:block}
 <section id="diaryv" class="pane" aria-label="Rodinný deník"></section>
 <section id="chatv" class="pane" aria-label="Vzkazy">
   <div class="chatwrap">
-    <div class="chathead"><h2 class="serif" style="margin:0">Rodinné vzkazy</h2><div class="meta">Napište cokoli celé rodině. Napište <b>@</b> a jméno – označená osoba to uvidí i na své kartě ve stromu.</div></div>
+    <div class="chathead"><h2 class="serif" style="margin:0">Rodinné vzkazy</h2><div class="meta">Napište cokoli celé rodině. Napište <b>@</b> a jméno – označená osoba to uvidí i na své kartě ve stromu.</div><div id="online" hidden></div></div>
     <div id="msgs"></div>
     <form class="composer" id="cf" autocomplete="off">
       <div class="box">
@@ -2340,9 +2349,45 @@ function editMsg(id){
 async function pollChat(){
   if (!SID) return; const last = D.messages.length ? D.messages[D.messages.length-1].id : 0;
   const nw = await rpc('get_messages',{p_sid:SID,p_after:last}).catch(()=>[]);
-  if (nw && nw.length){ D.messages.push(...nw); if (S.tab==='chat') renderChat(); else { const c=document.getElementById('chatcnt'); c.hidden=false; c.textContent=(+c.textContent||0)+nw.length; } }
+  if (nw && nw.length){ D.messages.push(...nw); setTimeout(checkMentions,0); if (S.tab==='chat') renderChat(); else { const c=document.getElementById('chatcnt'); c.hidden=false; c.textContent=(+c.textContent||0)+nw.length; } }
 }
 setInterval(()=>{ if (!document.hidden) pollChat(); }, 20000);
+/* upozornění na označení: pruh nahoře zůstane, dokud ho člověk neotevře nebo nezavře (pamatuje si zařízení) */
+const seenKey = () => 'nase-rodina-videno-'+me();
+function newMentions(){
+  let seen=0; try { seen=+localStorage.getItem(seenKey())||0; } catch(e){}
+  if (!seen) seen=Date.now()-14*864e5;  // poprvé jen poslední dva týdny
+  const tag=`](${me()})`;
+  return [...(D.messages||[]).map(m=>({m,kind:'msg'})), ...(D.memories||[]).map(m=>({m,kind:'mem'}))]
+    .filter(({m})=>m.who!==me() && m.t>seen && (m.text||'').includes(tag)).sort((a,b)=>a.m.t-b.m.t);
+}
+function checkMentions(){
+  const l=newMentions(); let box=document.getElementById('mentbar');
+  try { if (navigator.setAppBadge) l.length ? navigator.setAppBadge(l.length) : navigator.clearAppBadge(); } catch(e){}
+  if (!l.length){ box?.remove(); return; }
+  if (!box){ box=document.createElement('div'); box.id='mentbar'; box.setAttribute('role','alert'); document.body.appendChild(box); }
+  const {m,kind}=l[l.length-1];
+  const text=m.text.replace(/@\[([^\]]+)\]\([\w-]+\)/g,'@$1');
+  box.innerHTML=`<div style="min-width:0;flex:1"><b>📣 ${esc(ex(m.who)?short(m.who):'Někdo z rodiny')} vás označil(a) ${kind==='msg'?'ve vzkazu':'ve vzpomínce'}${l.length>1?` · celkem ${l.length}×`:''}</b><div class="mtxt">${esc(text)}</div></div>
+    <button type="button" class="btn pri" data-mshow>Zobrazit</button><button type="button" class="mx" data-mclose aria-label="Zavřít">✕</button>`;
+  const done=()=>{ try { localStorage.setItem(seenKey(), String(Math.max(...l.map(x=>x.m.t)))); } catch(e){} box.remove(); try { navigator.clearAppBadge?.(); } catch(e){} };
+  box.querySelector('[data-mclose]').onclick=done;
+  box.querySelector('[data-mshow]').onclick=()=>{ done();
+    if (kind==='mem'){ tab('tree'); goPerson(m.p); return; }
+    tab('chat'); setTimeout(()=>{ const el=document.querySelector(`[data-msgtext="${m.id}"]`)?.closest('.msg'); if (el){ el.scrollIntoView({block:'center'}); el.classList.add('hit'); } }, 60); };
+}
+/* kdo je právě online – dokud není v databázi funkce online_now, nic se neukazuje */
+let ONL=null;
+function renderOnline(){
+  const box=document.getElementById('online'), dot=document.getElementById('ondot'); if (!box) return;
+  const others=(ONL||[]).filter(k=>k!==me()&&ex(k)&&!hid(k));
+  box.hidden=!ONL; dot.hidden=!others.length;
+  if (ONL) box.innerHTML = others.length ? '<b><span class="ondot"></span> Teď online:</b>'+others.map(k=>`<button type="button" data-on="${k}">${avHtml(k,24)}${esc(short(k))}</button>`).join('') : 'Teď tu kromě vás nikdo není.';
+}
+async function pollOnline(){ if (!SID || document.hidden) return; try { ONL=await rpc('online_now',{p_sid:SID}); renderOnline(); } catch(e){} }
+setInterval(pollOnline, 45000);
+document.addEventListener('visibilitychange', pollOnline);
+document.getElementById('online').addEventListener('click', e=>{ const b=e.target.closest('[data-on]'); if (b) goPerson(b.dataset.on); });
 function mentionsOf(k){
   const a=(D.messages||[]).map((m,i)=>({m,i})).filter(({m})=>(m.text||'').includes(`](${k})`));
   const b=(D.memories||[]).filter(m=>m.p!==k && (m.text||'').includes(`](${k})`)).map(m=>({m:{...m, text:m.text+(ex(m.p)?`\n— vzpomínka u @[${short(m.p)}](${m.p})`:'')}, i:-1}));
@@ -2985,6 +3030,8 @@ async function boot(){
   document.body.className='t-tree';
   render();
   tab('tree');  // aplikace se vždy otevře na stromu
+  pollOnline();
+  checkMentions();
   if (!booted){
     booted=true;
     if (S.sel && LAY.pos[S.sel]) centerOn(S.sel, false); else {
